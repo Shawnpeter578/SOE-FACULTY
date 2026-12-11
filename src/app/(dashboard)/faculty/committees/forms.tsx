@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CircleCheck, Paperclip, Pencil, Plus, Search, Send, Trash2, UserRound, X } from "lucide-react";
+import { CircleCheck, Ellipsis, Paperclip, Pencil, Plus, Search, Send, Trash2, UserRound, X } from "lucide-react";
 import { COMMITTEE_FILE_ACCEPT } from "@/lib/validation/committee-attachments";
 import { assignCommitteeCoordinator, createCommittee, deleteCommittee, deleteCommitteeFile, editCommittee, removeCommitteeCoordinator, searchCommitteeCoordinators, submitCommitteeUpdate, type CommitteeSearchState } from "./actions";
 import type { AssignmentActionState } from "../co-faculty/actions";
@@ -20,14 +20,15 @@ function FormMessage({ result }: { result: AssignmentActionState }) {
   return <p role={result.success ? "status" : "alert"} className={`text-sm ${result.success ? "text-emerald-800" : "text-red-700"}`}>{result.message}</p>;
 }
 
-export function CreateCommitteeForm({ eventId }: { eventId: string }) {
-  const [name, setName] = useState("");
+export function CreateCommitteeForm({ eventId, initialName = "", onCreated }: { eventId: string; initialName?: string; onCreated?: () => void }) {
+  const [name, setName] = useState(initialName);
   const [responsibilities, setResponsibilities] = useState("");
   const [result, submit, pending] = useActionState(async (previous: AssignmentActionState, data: FormData) => {
     const response = await createCommittee(eventId, previous, data);
     if (response.success) {
       setName("");
       setResponsibilities("");
+      onCreated?.();
     }
     return response;
   }, initial);
@@ -45,7 +46,7 @@ export function CreateCommitteeForm({ eventId }: { eventId: string }) {
   );
 }
 
-export function CommitteeManagement({ committeeId, name, responsibilities }: { committeeId: string; name: string; responsibilities: string }) {
+export function CommitteeManagement({ committeeId, name, responsibilities, compact = false }: { committeeId: string; name: string; responsibilities: string; compact?: boolean }) {
   const editDialog = useRef<HTMLDialogElement>(null);
   const deleteDialog = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState({ name, responsibilities });
@@ -56,16 +57,21 @@ export function CommitteeManagement({ committeeId, name, responsibilities }: { c
   }, initial);
   const [removed, remove, removing] = useActionState(() => deleteCommittee(committeeId), initial);
 
-  return (
-    <>
-      <div className="flex flex-wrap gap-2">
+  const menu = useRef<HTMLDetailsElement>(null);
+  const controls = (
+      <div className={compact ? "absolute right-0 top-full z-20 grid w-48 gap-1 rounded-xl border border-brand-border bg-white p-2 shadow-lg" : "flex flex-wrap gap-2"}>
         <button type="button" className={secondary} onClick={() => {
+          if (menu.current) menu.current.open = false;
           setDraft({ name, responsibilities });
           editDialog.current?.showModal();
         }}><Pencil size={15} aria-hidden="true" />Edit committee</button>
-        <button type="button" onClick={() => deleteDialog.current?.showModal()} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-red-700 hover:bg-danger-bg"><Trash2 size={15} aria-hidden="true" />Delete committee</button>
+        <button type="button" onClick={() => { if (menu.current) menu.current.open = false; deleteDialog.current?.showModal(); }} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-red-700 hover:bg-danger-bg"><Trash2 size={15} aria-hidden="true" />Delete committee</button>
       </div>
+  );
 
+  return (
+    <>
+      {compact ? <details ref={menu} className="relative"><summary aria-label="Committee options" className="grid size-9 cursor-pointer list-none place-items-center rounded-lg text-text-secondary hover:bg-brand-selected focus-visible:outline-2 focus-visible:outline-brand-primary [&::-webkit-details-marker]:hidden"><Ellipsis size={20} aria-hidden="true" /></summary>{controls}</details> : controls}
       <dialog ref={editDialog} aria-labelledby="edit-committee-title" onCancel={(event) => { if (editing) event.preventDefault(); }} className={dialogClass}>
         <h2 id="edit-committee-title" className="text-lg font-bold text-brand-primary">Edit committee</h2>
         <form action={edit} className="mt-4 space-y-3">
@@ -193,28 +199,46 @@ export function DeleteCommitteeFileForm({ id, name }: { id: string; name: string
   );
 }
 
-export function CommitteeUpdateForm({ committeeId, href, confirmFileSent }: { committeeId: string; href: string; confirmFileSent: boolean }) {
+export function CommitteeUpdateForm({ committeeId, href, confirmFileSent, compact = false }: { committeeId: string; href: string; confirmFileSent: boolean; compact?: boolean }) {
   const form = useRef<HTMLFormElement>(null);
   const sentDialog = useRef<HTMLDialogElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState("");
+  const [droppedFile, setDroppedFile] = useState<File | null>(null);
+  const [dragging, setDragging] = useState(false);
   const router = useRouter();
   const [result, submit, pending] = useActionState(async (previous: AssignmentActionState, data: FormData) => {
     const response = await submitCommitteeUpdate(committeeId, previous, data);
     if (response.success) {
       form.current?.reset();
       setFileName("");
+      setDroppedFile(null);
       router.replace(href, { scroll: false });
       if (confirmFileSent && data.has("file")) sentDialog.current?.showModal();
     }
     return response;
   }, initial);
   return (
-    <form ref={form} className="space-y-3" onSubmit={(event) => {
+    <form ref={form} className={compact ? "space-y-2" : "space-y-3"} onDragOver={compact ? (event) => {
+      if (!event.dataTransfer.types.includes("Files")) return;
+      event.preventDefault();
+      if (!pending) setDragging(true);
+    } : undefined} onDragLeave={compact ? (event) => {
+      if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false);
+    } : undefined} onDrop={compact ? (event) => {
+      event.preventDefault();
+      setDragging(false);
+      const file = event.dataTransfer.files[0];
+      if (!file || pending) return;
+      if (fileInput.current) fileInput.current.value = "";
+      setDroppedFile(file);
+      setFileName(file.name);
+    } : undefined} onSubmit={(event) => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
       const attachment = data.get("file");
       if (attachment instanceof File && !attachment.name) data.delete("file");
+      if (droppedFile) data.set("file", droppedFile);
       startTransition(() => submit(data));
     }}>
       {confirmFileSent && <dialog ref={sentDialog} aria-labelledby="committee-file-sent-title" className={dialogClass}>
@@ -224,9 +248,10 @@ export function CommitteeUpdateForm({ committeeId, href, confirmFileSent }: { co
         <button type="button" onClick={() => sentDialog.current?.close()} className={`${primary} mt-5`}>Done</button>
       </dialog>}
       <input type="hidden" name="kind" value="MESSAGE" />
-      <div className="rounded-2xl border border-brand-border bg-brand-canvas/60 p-2.5 focus-within:border-brand-primary/40">
-        <label className="block px-2 pt-1 text-xs font-semibold text-brand-primary">Message
-          <textarea name="details" rows={2} maxLength={4000} disabled={pending} className="mt-1 block min-h-14 w-full resize-y bg-transparent text-sm text-text-primary outline-none placeholder:text-text-secondary disabled:opacity-60" placeholder="Write to your committee…" />
+      <div className={compact ? "space-y-2" : "rounded-2xl border border-brand-border bg-brand-canvas/60 p-2.5 focus-within:border-brand-primary/40"}>
+        {dragging && <p className="rounded-xl border border-dashed border-brand-primary bg-brand-selected p-3 text-center text-sm font-semibold text-brand-primary">Drop a file to attach it</p>}
+        <label className={compact ? "block" : "block px-2 pt-1 text-xs font-semibold text-brand-primary"}><span className={compact ? "sr-only" : undefined}>Message</span>
+          <textarea name="details" rows={compact ? 1 : 2} maxLength={4000} disabled={pending} className={compact ? "block min-h-11 w-full resize-y rounded-xl border border-brand-border px-3 py-2.5 text-sm text-text-primary placeholder:text-text-secondary focus-visible:outline-2 focus-visible:outline-brand-primary" : "mt-1 block min-h-14 w-full resize-y bg-transparent text-sm text-text-primary outline-none placeholder:text-text-secondary disabled:opacity-60"} placeholder="Write to your committee…" />
         </label>
         {fileName && <div className="mb-2 flex min-w-0 items-center gap-2 rounded-xl border border-brand-border bg-white px-2.5 py-1.5 text-sm text-brand-primary">
           <Paperclip size={15} className="shrink-0" aria-hidden="true" />
@@ -237,18 +262,20 @@ export function CommitteeUpdateForm({ committeeId, href, confirmFileSent }: { co
               fileInput.current.focus();
             }
             setFileName("");
+            setDroppedFile(null);
           }} aria-label="Remove attachment" className="grid size-8 shrink-0 place-items-center rounded-lg hover:bg-brand-selected"><X size={15} aria-hidden="true" /></button>
         </div>}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-border pt-2">
+        <div className={`flex flex-wrap items-center gap-2 ${compact ? "" : "justify-between border-t border-brand-border pt-2"}`}>
           <label className={`relative cursor-pointer focus-within:outline-2 focus-within:outline-brand-primary ${secondary} ${pending ? "pointer-events-none opacity-60" : ""}`}>
-            <Paperclip size={16} aria-hidden="true" />Attach file
+            <Paperclip size={16} aria-hidden="true" />{compact ? "Attach" : "Attach file"}
             <input ref={fileInput} type="file" name="file" aria-label="Attachment" aria-describedby="committee-file-hint" accept={COMMITTEE_FILE_ACCEPT} disabled={pending}
-              className="sr-only" onChange={(event) => setFileName(event.target.files?.[0]?.name ?? "")} />
+              className="sr-only" onChange={(event) => { setDroppedFile(null); setFileName(event.target.files?.[0]?.name ?? ""); }} />
           </label>
-          <button type="submit" disabled={pending} className={primary}><Send size={16} aria-hidden="true" />{pending ? "Sending…" : "Send to committee"}</button>
+          {compact && <span className="text-xs text-text-secondary" id="committee-file-hint">Documents and images up to 10 MB</span>}
+          <button type="submit" disabled={pending} className={`${primary} ${compact ? "ml-auto" : ""}`}><Send size={16} aria-hidden="true" />{pending ? "Sending…" : compact ? "Send" : "Send to committee"}</button>
         </div>
       </div>
-      <p id="committee-file-hint" className="text-xs text-text-secondary">Documents and images up to 10 MB.</p>
+      {!compact && <p id="committee-file-hint" className="text-xs text-text-secondary">Documents and images up to 10 MB.</p>}
       <FormMessage result={result} />
     </form>
   );

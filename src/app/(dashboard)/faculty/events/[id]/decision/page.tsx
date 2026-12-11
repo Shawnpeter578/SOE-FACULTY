@@ -80,7 +80,7 @@ export default async function DecisionPage({ params, searchParams }: PageProps<"
                 <Link href={back} className={outlineButton}>Back to event</Link>
               </div>
             </> : "vc_recorded_at" in event ? <DecisionForm id={id} title={letter.title} alreadyAccepted={event.vc_decision === "APPROVED"} /> : (
-              <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Recording a VC decision requires the latest EventDesk database update.</p>
+              <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Recording a VC decision requires the latest DayzMark database update.</p>
             )}
           </div>
 

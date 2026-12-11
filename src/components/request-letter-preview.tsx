@@ -110,14 +110,14 @@ export default function LetterPreview(props: LetterProps) {
                     <p className="text-xs font-semibold text-text-secondary">Dean approval</p>
                     {props.deanApprovalSignature && <SignaturePreview signature={props.deanApprovalSignature} className="mt-1.5 max-w-40" />}
                     <p className="mt-2 text-sm font-medium text-brand-primary">{dean}</p>
-                    <p className="mt-1 text-xs text-text-secondary">{props.deanApprovedAt ? formatApprovalTime(props.deanApprovedAt) : "Approved in EventDesk"}</p>
+                    <p className="mt-1 text-xs text-text-secondary">{props.deanApprovedAt ? formatApprovalTime(props.deanApprovedAt) : "Approved in DayzMark"}</p>
                   </div>
                 )}
               </div>
               {!canPrint && <p className="mt-3 text-xs font-semibold text-text-secondary">Draft · Awaiting faculty signature</p>}
               {canPrint && props.qr && <footer className="mt-3 flex items-center justify-between gap-3 [break-inside:avoid]">
                 <p className="rounded-md border border-brand-border px-3 py-2 text-xs text-brand-primary"><span className="mr-2 text-text-secondary">Letter ID</span><strong>{props.letterId}</strong></p>
-                <Image src={props.qr} width={64} height={64} alt="QR code to look up this letter in EventDesk" unoptimized className="shrink-0" />
+                <Image src={props.qr} width={64} height={64} alt="QR code to look up this letter in DayzMark" unoptimized className="shrink-0" />
               </footer>}
             </article>
           </div>

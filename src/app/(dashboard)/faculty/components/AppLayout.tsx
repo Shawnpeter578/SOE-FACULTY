@@ -60,7 +60,7 @@ export default function AppLayout({ children, facultyName, refreshIntervalMs }: 
               <div className="w-6 h-6 bg-[#1A2234] rounded-md flex items-center justify-center">
                 <Calendar className="w-4 h-4 text-white" />
               </div>
-              EventDesk
+              DayzMark
             </div>
           </div>
 
@@ -139,7 +139,7 @@ export default function AppLayout({ children, facultyName, refreshIntervalMs }: 
         </div>
 
         {/* Global Mobile FAB */}
-        {!isCoFaculty && !isEventsPage && !isCommitteesPage && !isReportsPage && !isProfile && <div className="fixed bottom-24 right-4 lg:hidden flex items-end gap-3 z-40 pointer-events-none">
+        {!isDashboard && !isCoFaculty && !isEventsPage && !isCommitteesPage && !isReportsPage && !isProfile && <div className="fixed bottom-24 right-4 lg:hidden flex items-end gap-3 z-40 pointer-events-none">
           {/* We keep pointer-events-none on the container so we can click through it, but enable it on the button */}
           <Link href="/faculty/request" aria-label="New event request" className="w-14 h-14 bg-[#1A2234] text-white rounded-full flex items-center justify-center shadow-lg hover:bg-[#111827] active:scale-95 transition-all flex-shrink-0 pointer-events-auto">
             <Plus className="w-6 h-6" />

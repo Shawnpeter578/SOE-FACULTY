@@ -133,11 +133,11 @@ export default async function CommitteeDetail({ committeeId, eventId, page, file
   );
 }
 
-function ChatMessage({ update, mine, day }: { update: CommitteeUpdate; mine: boolean; day?: string }) {
+export function ChatMessage({ update, mine, day, compact = false }: { update: CommitteeUpdate; mine: boolean; day?: string; compact?: boolean }) {
   const title = update.title !== "Message" && update.title !== "Attachment" ? update.title : null;
   return (
     <li>
-      {day && <div className="mb-3 flex items-center gap-3 text-xs font-medium text-text-secondary before:h-px before:flex-1 before:bg-brand-border after:h-px after:flex-1 after:bg-brand-border">{day}</div>}
+      {day && (compact ? <div className="mb-3 flex justify-center"><span className="rounded-lg bg-brand-canvas px-2 py-1 text-xs text-text-secondary">{day}</span></div> : <div className="mb-3 flex items-center gap-3 text-xs font-medium text-text-secondary before:h-px before:flex-1 before:bg-brand-border after:h-px after:flex-1 after:bg-brand-border">{day}</div>)}
       <div className={`flex items-end gap-2 ${mine ? "flex-row-reverse" : ""}`}>
         <CommitteeAvatar name={update.submitted_by_name} accent={mine} />
         <div className={`min-w-0 max-w-[min(84%,36rem)] rounded-2xl border border-brand-border px-3 py-2.5 ${mine ? "rounded-br-sm bg-brand-selected" : "rounded-bl-sm bg-white"}`}>

@@ -59,7 +59,7 @@ export default function LoginPage() {
             </div>
 
             <span className="font-bold text-2xl tracking-tight text-white">
-              EventDesk
+              DayzMark
             </span>
           </div>
 

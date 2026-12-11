@@ -61,7 +61,7 @@ export default function LoginPage({ demoLoginEnabled }: { demoLoginEnabled: bool
             </div>
 
             <span className="font-bold text-2xl tracking-tight text-white">
-              EventDesk
+              DayzMark
             </span>
           </div>
 

@@ -4,14 +4,18 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import StatCard from "@/components/metric-card";
+import { campusDay, DashboardEmpty, DashboardIntro, dashboardHeroLink, dashboardPanel, dashboardTextLink } from "@/components/dashboard-overview";
 import { formatEventDateRange } from "@/lib/event-approval";
 import { FacultyNotificationPreview } from "../components/FacultyNotifications";
-import { facultyCardClass, facultyPageClass } from "../components/workspace-styles";
 import { getStatusLabel, getStatusStyle } from "../events/event-status";
 import {
   Calendar,
   Clock,
   CalendarCheck,
+  Archive,
+  ClipboardList,
+  UsersRound,
+  UserRound,
   ChevronDown,
   ChevronRight,
   Check,
@@ -74,7 +78,7 @@ interface EventItem {
   canRecordDecision?: boolean;
 }
 
-const dashboardCard = `${facultyCardClass} min-w-0 p-4 sm:p-6`;
+const dashboardCard = `${dashboardPanel} p-4 sm:p-5`;
 
 
 function PipelineBar({ stages }: { stages: Stage[] }) {
@@ -284,9 +288,8 @@ export default function DashboardClient({
 
   const approvedCount = events.filter((event) => event.status !== "REJECTED_BY_VC").length;
 
+  const today = campusDay.format(new Date());
   const ongoingCount = events.filter((event) => {
-    const today = new Date().toISOString().slice(0, 10);
-
     return (
       event.status === "OFFICIALLY_APPROVED" &&
       event.start_date <= today &&
@@ -294,114 +297,81 @@ export default function DashboardClient({
     );
   }).length;
 
-  const firstName = profile.fullName.trim().split(/\s+/)[0] || "there";
+  const name = profile.fullName.trim() || "Faculty";
+  const firstLogin = dashboardEvents.length === 0;
+  const needsAction = dashboardEvents.find((event) => event.status === "CHANGES_REQUESTED" || event.canRecordDecision);
 
   return (
-    <>
-      <div className={`${facultyPageClass} @container`}>
-        {/* Mobile heading */}
-        <div className="lg:hidden">
-          <h1 className="mb-1 text-[28px] font-extrabold tracking-tight text-[#0F172A]">
-            Good morning, {firstName}
-          </h1>
-          <p className="text-[15px] font-medium text-[#64748B]">Your faculty workspace</p>
-        </div>
-
-        {/* Desktop heading */}
-        <div className="hidden flex-wrap items-center justify-between gap-4 lg:flex">
-          <div className="min-w-0">
-            <h1 className="mb-1 break-words text-3xl font-bold tracking-tight text-slate-900">
-              Good morning, {firstName}
-            </h1>
-
-            <p className="text-sm text-slate-500">
-              Your faculty workspace
-            </p>
-          </div>
-
-          <Link
-            href="/faculty/request"
-            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-[#1E2B58] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#162044]"
-          >
-            <Plus size={18} strokeWidth={2.5} />
-            New event request
+    <div className="@container mx-auto max-w-7xl space-y-5 pb-3 sm:space-y-6">
+      <DashboardIntro
+        title="Faculty dashboard"
+        description={firstLogin ? `Welcome, ${name}. Start here when you have an event to plan.` : `Welcome back, ${name}. Track your requests and manage your event teams here.`}
+        actions={<Link href="/faculty/request" className={dashboardHeroLink}><Plus size={18} aria-hidden="true" />New event request</Link>}
+        summary={needsAction ? <>
+          <p className="text-xs font-semibold text-blue-100">Needs your attention</p>
+          <p className="mt-1.5 break-words text-base font-bold">{needsAction.title}</p>
+          <Link href={`/faculty/events/${needsAction.proposalId}/${needsAction.status === "CHANGES_REQUESTED" ? "edit" : "decision"}`} className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-white hover:underline">
+            {needsAction.status === "CHANGES_REQUESTED" ? "Review feedback" : "Record VC decision"} <ArrowRight size={15} aria-hidden="true" />
           </Link>
-        </div>
+        </> : <>
+          <p className="text-xs font-semibold text-blue-100">{firstLogin ? "What to prepare" : "Pending approval"}</p>
+          <p className="mt-1.5 text-base font-bold">{firstLogin ? "Event details, schedule, and budget" : pendingCount ? `${pendingCount} ${pendingCount === 1 ? "request" : "requests"} with the Dean` : "No requests waiting for review"}</p>
+          <p className="mt-1 text-sm text-blue-100">{firstLogin ? "Save a draft if you need more time." : "Decisions appear in your notifications."}</p>
+        </>}
+      />
 
-        {/* Statistics */}
-        <section aria-label="Event statistics" className="grid auto-rows-fr grid-cols-2 gap-3 @min-[42rem]:grid-cols-3 sm:gap-4">
-          <StatCard title="Pending approval" count={pendingCount} icon={Clock} />
-          <StatCard title="Approved events" count={approvedCount} icon={CalendarCheck} />
-          <StatCard title="Ongoing events" count={ongoingCount} icon={Calendar} />
-        </section>
+      <section aria-label="Event statistics" className="grid auto-rows-fr grid-cols-3 gap-2 sm:gap-4">
+        <StatCard title="Pending approval" count={pendingCount} icon={Clock} />
+        <StatCard title="Approved events" count={approvedCount} icon={CalendarCheck} />
+        <StatCard title="Ongoing events" count={ongoingCount} icon={Calendar} />
+      </section>
 
-        {/* Main dashboard content */}
-        <section aria-labelledby="dashboard-events-heading" className="grid items-start gap-x-5 gap-y-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <h2 id="dashboard-events-heading" className="text-xl font-bold tracking-tight text-slate-900">
-              My events
-            </h2>
-
-            <Link
-              href="/faculty/events"
-              className="inline-flex min-h-9 items-center gap-1 rounded-full bg-brand-selected px-3 text-sm font-semibold text-brand-primary transition-colors hover:bg-brand-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
-            >
-              View all {dashboardEvents.length}
-              <ChevronRight size={18} aria-hidden="true" />
-            </Link>
-          </div>
-
-          <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-2">
-            {dashboardEvents.length === 0 ? (
-              <div className={`${dashboardCard} flex min-h-56 flex-col items-center justify-center text-center`}>
-                <span className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-brand-selected text-brand-primary">
-                  <Calendar size={24} aria-hidden="true" />
-                </span>
-                <h3 className="text-base font-bold text-text-primary">No events yet</h3>
-                <p className="mt-1 text-sm text-text-secondary">Your requests and their progress will appear here.</p>
-                <Link
-                  href="/faculty/request"
-                  className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
-                >
-                  <Plus size={16} aria-hidden="true" /> Propose your first event
-                </Link>
-              </div>
-            ) : (
-              dashboardEvents.slice(0, visibleCount).map((event) => <EventCard key={event.id} event={event} />)
-            )}
-            {hasMoreEvents && (
-              <button
-                type="button"
-                onClick={() => setVisibleCount((count) => count + dashboardEventBatchSize)}
-                className="inline-flex min-h-11 items-center justify-center gap-2 self-center rounded-xl border border-brand-border bg-white px-4 text-sm font-semibold text-brand-primary transition-colors hover:bg-brand-selected focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
-              >
-                Load more events <ChevronDown size={16} aria-hidden="true" />
-              </button>
-            )}
-          </div>
-
-          {/* Desktop sidebar */}
-          <div className="hidden min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-2 lg:flex">
-            {/* Upcoming deadlines placeholder */}
-            <div className={dashboardCard}>
-              <div className="flex items-center gap-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-selected text-brand-primary">
-                  <Clock size={19} aria-hidden="true" />
-                </span>
-                <h3 className="text-base font-bold tracking-tight text-slate-900">
-                  Upcoming deadlines
-                </h3>
-              </div>
-              <div className="mt-4 rounded-2xl bg-brand-canvas p-4">
-                <p className="text-sm font-medium text-text-primary">No deadlines available yet.</p>
-                <p className="mt-1 text-xs text-text-secondary">Event task management is coming soon.</p>
-              </div>
+      <div className="grid min-w-0 items-start gap-5 @min-[54rem]:grid-cols-[minmax(0,1.9fr)_minmax(16rem,1fr)]">
+        <section aria-labelledby="dashboard-events-heading" className="min-w-0 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 id="dashboard-events-heading" className="text-xl font-bold tracking-tight text-brand-primary">My events</h2>
+              {!firstLogin && <p className="mt-0.5 text-sm text-text-secondary">Your latest requests and approval progress.</p>}
             </div>
-
-            <FacultyNotificationPreview className={dashboardCard} />
+            {!firstLogin && <Link href="/faculty/events" className={dashboardTextLink}>View all {dashboardEvents.length}<ChevronRight size={17} aria-hidden="true" /></Link>}
           </div>
+          {firstLogin ? <div className={`${dashboardPanel} overflow-hidden`}>
+            <DashboardEmpty icon={Calendar} title="No events yet" action={
+              <Link href="/faculty/request" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white hover:bg-brand-hover"><Plus size={16} aria-hidden="true" />Propose your first event</Link>
+            }>
+              Send a request to the Dean, then follow its progress and feedback here.
+            </DashboardEmpty>
+          </div> : dashboardEvents.slice(0, visibleCount).map((event) => <EventCard key={event.id} event={event} />)}
+          {hasMoreEvents && <div className="flex justify-center">
+            <button type="button" onClick={() => setVisibleCount((count) => count + dashboardEventBatchSize)}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-brand-border bg-white px-4 text-sm font-semibold text-brand-primary hover:bg-brand-selected focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">
+              Load more events <ChevronDown size={16} aria-hidden="true" />
+            </button>
+          </div>}
         </section>
+
+        <aside aria-label="Faculty shortcuts and updates" className="min-w-0 space-y-4">
+          <section className={`${dashboardPanel} overflow-hidden`} aria-labelledby="faculty-shortcuts">
+            <h2 id="faculty-shortcuts" className="border-b border-brand-border px-4 py-3.5 text-base font-bold text-brand-primary sm:px-5">Quick links</h2>
+            <ul className="divide-y divide-brand-border">
+              {(firstLogin ? [
+                { href: "/faculty/profile", label: "Set up your profile", detail: "Update your details and e-signature", icon: UserRound },
+                { href: "/faculty/events", label: "My Events", detail: "Find and track your requests", icon: ClipboardList },
+              ] : [
+                { href: "/faculty/committees", label: "Committees", detail: "Organize teams for approved events", icon: UsersRound },
+                { href: "/faculty/reports", label: "Reports", detail: "Find committee files and submissions", icon: Archive },
+              ]).map(({ href, label, detail, icon: Icon }) => <li key={href}>
+                <Link href={href} className="flex items-center gap-3 px-4 py-3.5 hover:bg-brand-canvas focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-brand-primary sm:px-5">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-selected text-brand-primary"><Icon size={17} aria-hidden="true" /></span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-brand-primary">{label}</span><span className="mt-0.5 block text-xs text-text-secondary">{detail}</span></span>
+                  <ChevronRight size={16} className="shrink-0 text-brand-primary" aria-hidden="true" />
+                </Link>
+              </li>)}
+            </ul>
+          </section>
+          <FacultyNotificationPreview className={dashboardCard} />
+        </aside>
       </div>
-    </>
+    </div>
   );
 }

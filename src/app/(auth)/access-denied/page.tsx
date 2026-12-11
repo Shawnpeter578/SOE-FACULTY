@@ -11,6 +11,7 @@ export default function AccessDeniedPage() {
         <p className="text-gray-500">
           You do not have permission to access this resource.
           Contact the administrator if you believe this is an error.
+          I am mad.
         </p>
 
         <Link

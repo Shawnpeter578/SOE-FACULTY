@@ -15,7 +15,7 @@ const fieldLabel = "block min-w-0 text-sm font-semibold text-text-primary";
 function PreferencesUnavailable({ missingMigration }: { missingMigration: boolean }) {
   return (
     <p role="status" className="mt-3 rounded-lg border border-brand-border bg-brand-canvas px-3 py-2.5 text-sm text-text-secondary">
-      {missingMigration ? "Workplace details and e-signatures need the latest EventDesk database update." : "Profile settings could not be loaded. Refresh to try again."}
+      {missingMigration ? "Workplace details and e-signatures need the latest DayzMark database update." : "Profile settings could not be loaded. Refresh to try again."}
     </p>
   );
 }

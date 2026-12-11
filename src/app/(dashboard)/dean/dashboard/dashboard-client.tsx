@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import MetricCard from "@/components/metric-card";
+import { DashboardEmpty, DashboardIntro, dashboardHeroLink, dashboardPanel, dashboardTextLink } from "@/components/dashboard-overview";
 import { useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { DeanActivity } from "../workspace";
@@ -12,12 +13,13 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  CircleAlert,
+  Archive,
+  Inbox,
+  UserRound,
   CircleX,
   Clock3,
   FileCheck2,
   FileText,
-  Search,
   X,
 } from "lucide-react";
 
@@ -112,6 +114,14 @@ const tabLabels: Record<DashboardTab, string> = {
   closed: "Closed",
 };
 
+const emptyTitles: Record<DashboardTab, string> = {
+  new: "No new requests",
+  review: "No requests under review",
+  vc: "No events awaiting VC approval",
+  approved: "No approved events",
+  closed: "No closed events",
+};
+
 const icons = {
   new: FileText,
   review: FileCheck2,
@@ -129,7 +139,6 @@ const statusColors: Record<string, string> = {
 };
 
 const requestsPerPage = 5;
-const panelClass = "rounded-3xl border border-slate-100 bg-white shadow-[0_2px_15px_rgba(0,0,0,0.03)]";
 const actionClass = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1E2B58] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#162044] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E2B58]";
 
 function formatDate(value: string, options?: Intl.DateTimeFormatOptions) {
@@ -168,7 +177,7 @@ export default function DeanDashboard({
   events: DashboardItem[];
   activities: DeanActivity[];
 }) {
-  const [activeTab, setActiveTab] = useState<DashboardTab>("new");
+  const [selectedTab, setSelectedTab] = useState<DashboardTab | null>(null);
   const [page, setPage] = useState(0);
   const router = useRouter();
   const panel = useSearchParams().get("panel");
@@ -180,83 +189,60 @@ export default function DeanDashboard({
 
   const groups: Record<DashboardTab, DashboardItem[]> = {
     new: proposals.filter((item) => item.status === "SUBMITTED"),
-    review: proposals.filter((item) => item.status === "UNDER_REVIEW"),
+    review: proposals.filter((item) => ["UNDER_REVIEW", "CHANGES_REQUESTED"].includes(item.status)),
     vc: events.filter((item) => item.status === "AWAITING_VC_DOCUMENT"),
     approved: events.filter((item) => item.status === "OFFICIALLY_APPROVED"),
     closed: [...proposals.filter((item) => item.status === "REJECTED"), ...events.filter((item) => item.status === "REJECTED_BY_VC")],
   };
 
+  const tabs = Object.keys(tabLabels) as DashboardTab[];
+  const activeTab = selectedTab ?? tabs.find((tab) => groups[tab].length > 0) ?? "new";
+  const firstLogin = proposals.length === 0 && events.length === 0;
   const filteredItems = groups[activeTab];
   const lastPage = Math.max(0, Math.ceil(filteredItems.length / requestsPerPage) - 1);
   const currentPage = Math.min(page, lastPage);
   const firstIndex = currentPage * requestsPerPage;
   const visibleItems = filteredItems.slice(firstIndex, firstIndex + requestsPerPage);
-  const needsDecision = groups.review[0] ?? groups.new[0];
-  const today = new Intl.DateTimeFormat("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "Asia/Kolkata",
-  }).format(new Date());
+  const needsDecision = groups.new[0] ?? groups.review.find((item) => item.status === "UNDER_REVIEW");
+  const awaitingReview = groups.new.length + groups.review.filter((item) => item.status === "UNDER_REVIEW").length;
 
   function selectTab(tab: DashboardTab) {
-    setActiveTab(tab);
+    setSelectedTab(tab);
     setPage(0);
   }
 
   return (
     <>
       <NewRequestAlert key={deanId} deanId={deanId} requests={groups.new} />
-      <div className="@container mx-auto w-full min-w-0 max-w-[96rem] py-6 md:py-8">
-        <section className="mb-8 flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0 break-words">
-            <h1 className="mb-1 text-[28px] font-extrabold tracking-tight lg:text-3xl lg:font-bold">Events dashboard</h1>
-            <p className="text-sm text-slate-500">Welcome, {deanName}.</p>
-          </div>
-          <span className="inline-flex items-center gap-2 text-sm text-slate-500">
-            <CalendarDays size={18} className="text-[#1E2B58]" aria-hidden="true" />{today}
-          </span>
+      <div className="@container mx-auto w-full min-w-0 max-w-7xl space-y-5 pt-4 sm:space-y-6 lg:pt-8">
+        <DashboardIntro
+          title="Dean dashboard"
+          description={firstLogin ? `Welcome, ${deanName}. This is where faculty event requests will arrive for your review.` : `Welcome back, ${deanName}. Review faculty requests and follow decisions through to VC approval.`}
+          actions={<Link href="/dean/proposals" className={dashboardHeroLink}><Inbox size={18} aria-hidden="true" />Open requests <ArrowRight size={16} aria-hidden="true" /></Link>}
+          summary={needsDecision ? <>
+            <p className="text-xs font-semibold text-blue-100">{awaitingReview} {awaitingReview === 1 ? "request" : "requests"} awaiting your review</p>
+            <p className="mt-1.5 break-words text-base font-bold">{needsDecision.title}</p>
+            <Link href={needsDecision.href} className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-white hover:underline">Open request <ArrowRight size={15} aria-hidden="true" /></Link>
+          </> : <>
+            <p className="text-xs font-semibold text-blue-100">Review queue</p>
+            <p className="mt-1.5 text-base font-bold">{firstLogin ? "Ready for your first request" : "All caught up"}</p>
+            <p className="mt-1 text-sm text-blue-100">New requests will appear here when faculty submit them.</p>
+          </>}
+        />
+
+        <section aria-label="Filter event requests by status" className="grid auto-rows-fr grid-cols-3 gap-2 sm:gap-3 @min-[43rem]:grid-cols-5">
+          {tabs.map((tab) => <MetricCard key={tab} title={tabLabels[tab]} count={groups[tab].length} icon={icons[tab]}
+            onSelect={() => selectTab(tab)} selected={activeTab === tab} />)}
         </section>
 
-        <section aria-label="Proposal overview" className="grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 @min-[40rem]:grid-cols-3 @min-[56rem]:grid-cols-5">
-          {(Object.keys(tabLabels) as DashboardTab[]).map((tab) => (
-            <MetricCard
-              key={tab}
-              title={tabLabels[tab]}
-              count={groups[tab].length}
-              icon={icons[tab]}
-              onSelect={() => selectTab(tab)}
-              selected={activeTab === tab}
-            />
-          ))}
-        </section>
-
-        <div className="mt-8 space-y-6 md:space-y-8">
-          <section id="events" className={`${panelClass} @container min-w-0 scroll-mt-24 overflow-hidden`}>
-            <div className="px-5 pt-6 sm:px-7">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[22px] font-bold tracking-tight text-slate-900">Events</h2>
-                <Link href="/dean/proposals" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1E2B58] hover:underline">
-                  All requests <ArrowRight size={16} aria-hidden="true" />
-                </Link>
+        <div className="grid min-w-0 items-start gap-5 @min-[59rem]:grid-cols-[minmax(0,2.1fr)_minmax(16rem,1fr)]">
+          <section id="events" aria-labelledby="dean-queue-heading" className={`${dashboardPanel} @container scroll-mt-24 overflow-hidden`}>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-4 sm:px-5">
+              <div>
+                <h2 id="dean-queue-heading" className="text-xl font-bold tracking-tight text-brand-primary">Request queue</h2>
+                <p className="mt-0.5 text-sm text-text-secondary">{tabLabels[activeTab]}</p>
               </div>
-              <div role="group" aria-label="Filter event requests" className="mt-5 flex flex-wrap gap-1 pb-3">
-                {(Object.keys(tabLabels) as DashboardTab[]).map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    aria-pressed={activeTab === tab}
-                    onClick={() => selectTab(tab)}
-                    className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2.5 text-sm font-semibold transition-colors ${activeTab === tab ? "bg-[#EEF2F6] text-[#1A2234]" : "text-slate-600 hover:bg-slate-50 hover:text-[#1A2234]"}`}
-                  >
-                    {tabLabels[tab]}
-                    <span className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${activeTab === tab ? "bg-white text-[#1E2B58]" : "bg-slate-100 text-slate-600"}`}>
-                      {groups[tab].length}
-                    </span>
-                  </button>
-                ))}
-              </div>
+              <Link href="/dean/proposals" className={dashboardTextLink}>All requests <ArrowRight size={16} aria-hidden="true" /></Link>
             </div>
 
             {visibleItems.length ? (
@@ -287,9 +273,13 @@ export default function DeanDashboard({
                 </ul>
               </>
             ) : (
-              <div className="flex min-h-64 flex-col items-center justify-center border-t border-slate-100 px-5 py-8 text-center">
-                <span className="flex size-14 items-center justify-center rounded-full bg-slate-50 text-slate-400"><Search size={24} aria-hidden="true" /></span>
-                <p className="mt-4 text-sm font-medium text-slate-600">{`No ${tabLabels[activeTab].toLowerCase()}`}</p>
+              <div className="border-t border-brand-border">
+                <DashboardEmpty icon={Inbox}
+                  title={firstLogin && activeTab === "new" ? "No requests yet" : emptyTitles[activeTab]}
+                  action={firstLogin && activeTab === "new" ? <Link href="/dean/profile" className={dashboardTextLink}><UserRound size={16} aria-hidden="true" />Set up your profile</Link> : undefined}
+                >
+                  {firstLogin && activeTab === "new" ? "When faculty submit an event, open the request here to review its details and make a decision." : "Select another status above to see other requests."}
+                </DashboardEmpty>
               </div>
             )}
 
@@ -310,44 +300,32 @@ export default function DeanDashboard({
             )}
           </section>
 
-          <section aria-label="Dashboard updates" className="grid min-w-0 gap-6 @min-[40rem]:grid-cols-2">
-            <section className={`${panelClass} min-w-0 p-5 sm:p-7`}>
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-xl font-bold tracking-tight text-slate-900">Needs your attention</h2>
-                <CircleAlert size={20} className="shrink-0 text-[#1E2B58]" aria-hidden="true" />
-              </div>
-              {needsDecision ? (
-                <>
-                  <p className="mt-5 break-words text-sm leading-relaxed text-slate-600"><span className="font-semibold text-slate-900">{needsDecision.title}</span> is waiting for review.</p>
-                  <p className="mt-2 text-sm text-slate-500">Updated {formatRelative(needsDecision.updatedAt)}</p>
-                  <Link href={needsDecision.href} className={`${actionClass} mt-4`}>Open request <ArrowRight size={16} aria-hidden="true" /></Link>
-                </>
-              ) : <p className="mt-5 text-sm text-slate-500">There are no requests waiting for a decision.</p>}
-            </section>
-
-            <section className={`${panelClass} min-w-0 p-5 sm:p-7`}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-xl font-bold tracking-tight text-slate-900">Recent activity</h2>
-                <Link href="/dean/proposals" className="text-sm font-semibold text-[#1E2B58] hover:underline">View all</Link>
-              </div>
+          <aside aria-label="Dean shortcuts and updates" className="min-w-0 space-y-4">
+            <section className={`${dashboardPanel} overflow-hidden`} aria-labelledby="dean-activity-title">
+              <h2 id="dean-activity-title" className="border-b border-brand-border px-4 py-3.5 text-base font-bold text-brand-primary sm:px-5">Recent activity</h2>
               {activities.length ? (
-                <ul className="mt-3 divide-y divide-slate-100">
+                <ul className="divide-y divide-brand-border">
                   {activities.slice(0, 4).map((activity) => (
                     <li key={activity.id}>
-                      <Link href={activity.href} className="flex gap-3 rounded-lg py-3 hover:bg-slate-50">
-                        <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-50 text-[#1E2B58]">{activity.status === "APPROVED_BY_DEAN" ? <CheckCircle2 size={18} /> : activity.status === "REJECTED" ? <CircleX size={18} /> : <FileText size={18} />}</span>
+                      <Link href={activity.href} className="flex gap-3 px-4 py-3 hover:bg-brand-canvas focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-brand-primary sm:px-5">
+                        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-selected text-brand-primary">{activity.status === "APPROVED_BY_DEAN" ? <CheckCircle2 size={18} /> : activity.status === "REJECTED" ? <CircleX size={18} /> : <FileText size={18} />}</span>
                         <span className="min-w-0">
-                          <span className="block break-words text-sm font-semibold text-slate-800">{activity.title}</span>
-                          <span className="mt-0.5 block text-sm text-slate-600">{activityLabel(activity.status)}</span>
-                          <span className="mt-1 block text-xs text-slate-500">{formatRelative(activity.at)}</span>
+                          <span className="block break-words text-sm font-semibold text-brand-primary">{activity.title}</span>
+                          <span className="mt-0.5 block text-xs text-text-secondary">{activityLabel(activity.status)}</span>
+                          <span className="mt-1 block text-xs text-text-secondary">{formatRelative(activity.at)}</span>
                         </span>
                       </Link>
                     </li>
                   ))}
                 </ul>
-              ) : <p className="mt-3 border-t border-slate-100 py-4 text-sm text-slate-600">No recent activity yet.</p>}
+              ) : <p className="px-4 py-4 text-sm leading-relaxed text-text-secondary sm:px-5">New submissions and approval updates will appear here.</p>}
             </section>
-          </section>
+            <Link href="/dean/reports" className={`${dashboardPanel} flex items-center gap-3 p-4 hover:bg-brand-canvas focus-visible:outline-2 focus-visible:outline-brand-primary sm:p-5`}>
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-selected text-brand-primary"><Archive size={18} aria-hidden="true" /></span>
+              <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-brand-primary">Event reports</span><span className="mt-0.5 block text-xs text-text-secondary">Open reports submitted by faculty</span></span>
+              <ChevronRight size={17} className="shrink-0 text-brand-primary" aria-hidden="true" />
+            </Link>
+          </aside>
         </div>
       </div>
 
@@ -362,7 +340,7 @@ export default function DeanDashboard({
               <button type="button" onClick={closePanel} aria-label="Close" className="rounded-lg p-1.5 text-[#1E2B58] hover:bg-slate-100"><X size={16} /></button>
             </div>
             <div className="mt-6 space-y-4 text-sm leading-relaxed text-slate-600">
-              <p>Use the status cards or tabs to switch between requests, reviews, VC approvals, approved events, and closed requests.</p>
+              <p>Use the status cards to switch between requests, reviews, VC approvals, approved events, and closed requests.</p>
               <p>Use the top search bar to find requests by event name, venue, or faculty member.</p>
               <Link href="/dean/proposals" className="inline-flex items-center gap-1 font-semibold text-[#1E2B58] hover:underline">Open all requests <ArrowRight size={15} /></Link>
             </div>

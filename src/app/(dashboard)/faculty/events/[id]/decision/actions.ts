@@ -50,7 +50,7 @@ export async function recordDecision(id: string, formData: FormData): Promise<st
   });
   if (error) {
     if (path) await documents.remove([path]);
-    if (error.code === "PGRST202") return "Recording a VC decision requires the latest EventDesk database update.";
+    if (error.code === "PGRST202") return "Recording a VC decision requires the latest DayzMark database update.";
     return error.code === "22023" || error.code === "42501"
       ? "This decision is no longer available. Refresh to see the current approval stage."
       : "Could not record the decision. Please try again.";

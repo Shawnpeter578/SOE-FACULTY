@@ -45,7 +45,7 @@ export default function WorkspaceTopBar({
             name="q"
             maxLength={120}
             aria-label={searchLabel}
-            placeholder={searchPlaceholder}
+            placeholder="Search"
             className="min-h-11 min-w-0 flex-1 bg-transparent text-base text-text-primary outline-none placeholder:text-text-secondary sm:text-sm"
           />
           <button type="submit" aria-label={searchPlaceholder} className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-primary text-white transition-colors hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary sm:w-auto sm:px-4 sm:text-sm sm:font-semibold">

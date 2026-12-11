@@ -13,7 +13,7 @@ export default async function StudentDashboardPage() {
             <CalendarDays size={22} />
           </span>
           <div>
-            <p className="text-lg font-bold text-[#202B45]">EventDesk</p>
+            <p className="text-lg font-bold text-[#202B45]">DayzMark</p>
             <p className="text-sm text-[#7B879E]">Student workspace</p>
           </div>
         </header>

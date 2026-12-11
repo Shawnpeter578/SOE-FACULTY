@@ -61,7 +61,7 @@ export async function submitEventProposal(
       return {
         success: false,
         message: /bucket not found/i.test(error.message)
-          ? "Your request was not sent. Attachment storage has not been set up. Contact your EventDesk administrator."
+          ? "Your request was not sent. Attachment storage has not been set up. Contact your DayzMark administrator."
           : "Unable to upload your attachments. Your request has not been sent. Please try again.",
       };
     }
@@ -86,7 +86,7 @@ export async function submitEventProposal(
     return {
       success: false,
       message: error.code === "PGRST204" || error.code === "42703"
-        ? "Your request was not sent. The event request database update is missing. Contact your EventDesk administrator."
+        ? "Your request was not sent. The event request database update is missing. Contact your DayzMark administrator."
         : "Unable to submit your proposal. Please try again.",
     };
   }
