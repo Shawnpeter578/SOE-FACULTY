@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, LayoutGrid, Search } from "lucide-react";
 import type { ReactNode } from "react";
 import LogoutButton from "./logout-button";
+import { ProfileAvatar } from "./profile-avatar";
 
 export function workspaceInitials(name: string, fallback: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase() || fallback;
@@ -58,9 +59,7 @@ export default function WorkspaceTopBar({
         {notifications}
         <span className="hidden h-7 w-px bg-brand-border xl:block" aria-hidden="true" />
         {profileControl ?? <Link href={role === "Dean" ? "/dean/profile" : "/faculty/profile"} aria-label="Your profile" className="flex min-h-11 items-center gap-2.5 rounded-full p-1 text-brand-primary transition-colors hover:bg-brand-selected focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary xl:pr-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-selected text-sm font-bold" aria-hidden="true">
-            {initials}
-          </span>
+          <ProfileAvatar initials={initials} className="size-9 rounded-full bg-brand-selected text-sm font-bold" />
           <span className="hidden max-w-36 truncate text-sm font-semibold xl:block">{name}</span>
         </Link>}
         <LogoutButton />

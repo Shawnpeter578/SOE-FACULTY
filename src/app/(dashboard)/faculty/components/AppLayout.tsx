@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import RouteRefresh from '@/components/route-refresh';
 import FacultyWorkspaceSwitch from '@/components/faculty-workspace-switch';
+import { ProfileAvatar } from '@/components/profile-avatar';
+import ReportProblem from '@/components/report-problem';
 import WorkspaceTopBar from '@/components/workspace-top-bar';
 import { getFacultyInitials } from '../profile/profile-fields';
 import { FacultyNotifications, FacultyNotificationButton } from './FacultyNotifications';
@@ -100,16 +102,14 @@ export default function AppLayout({ children, facultyName, refreshIntervalMs }: 
           
           <div className="bg-[#F8FAFC] p-4 rounded-xl border border-slate-100">
             <p className="font-semibold text-sm text-[#1A2234]">A little help?</p>
-            <p className="text-xs text-slate-500 mt-1 mb-3">Your campus guide is one click away.</p>
-            <button className="text-sm font-semibold text-[#1A2234] hover:underline flex items-center">
+            <p className="text-xs text-slate-500 mt-1 mb-3">Report an app issue or submit a complaint.</p>
+            <ReportProblem className="text-sm font-semibold text-[#1A2234] hover:underline flex items-center">
               Visit help center <ChevronRight className="w-4 h-4 ml-1" />
-            </button>
+            </ReportProblem>
           </div>
 
           <Link href={profileHref} className="flex items-center gap-3 pt-2">
-            <div className="w-9 h-9 shrink-0 rounded-full bg-[#EEF2F6] text-[#1A2234] flex items-center justify-center font-bold text-sm" aria-hidden="true">
-              {initials}
-            </div>
+            <ProfileAvatar initials={initials} className="size-9 rounded-full bg-[#EEF2F6] text-[#1A2234] font-bold text-sm" />
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-[#1A2234]">{facultyName}</p>
               <p className="text-xs text-slate-500">{isCoFaculty ? 'Co-Faculty' : 'Faculty'}</p>

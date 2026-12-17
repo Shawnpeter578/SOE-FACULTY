@@ -192,22 +192,44 @@ function approvalForm(action, fields = {}) {
   return data;
 }
 
-test("request letter signatures require consent and send the signed revision without a client-supplied name", async () => {
+test("request letter signing requires consent and the revision of a saved drawing", async () => {
   const calls = [];
   const refreshed = [];
+  const signatureRevision = "00000000-0000-4000-8000-000000000040";
+  let signature = { kind: "typed", value: "Faculty Member" };
   const { updateRequestLetter } = loadSource("src/app/(dashboard)/request-letter-actions.ts", {
+    "server-only": {},
     "next/cache": { revalidatePath: (route) => refreshed.push(route) },
-    "@/lib/auth/guard": { requireRole: async (roles) => assert.deepEqual(roles, ["FACULTY"]) },
-    "@/lib/supabase/server": { createClient: async () => ({ rpc: async (...args) => { calls.push(args); return { error: null }; } }) },
+    "@/lib/auth/guard": { requireRole: async (roles) => {
+      assert.deepEqual(roles, ["FACULTY"]);
+      return { id: facultyId };
+    } },
+    "@/lib/supabase/server": { createClient: async () => ({
+      rpc: async (...args) => { calls.push(args); return { error: null }; },
+      from(table) {
+        assert.equal(table, "profile_preferences");
+        return { select: () => ({ eq: (key, value) => {
+          assert.deepEqual([key, value], ["profile_id", facultyId]);
+          return { maybeSingle: async () => ({ data: { signature, signature_revision: signatureRevision } }) };
+        } }) };
+      },
+    }) },
   });
   const initial = { message: "", success: false };
   assert.equal((await updateRequestLetter(proposalId, initial, approvalForm("sign_letter"))).success, false);
   assert.equal((await updateRequestLetter(proposalId, initial, approvalForm("sign_letter", { consent: "yes", detailsAt: "invalid" }))).success, false);
   assert.equal(calls.length, 0);
   const detailsAt = "2026-11-19T11:25:00.123456+00:00";
-  assert.equal((await updateRequestLetter(proposalId, initial, approvalForm("sign_letter", { consent: "yes", detailsAt, name: "Another person" }))).success, true);
-  assert.deepEqual(calls[0], ["update_request_letter", {
-    p_proposal_id: proposalId, p_action: "sign_letter", p_expected_details_at: detailsAt,
+  const sign = (fields) => updateRequestLetter(proposalId, initial, approvalForm("sign_letter", { consent: "yes", detailsAt, ...fields }));
+  assert.equal((await sign({ name: "Another person" })).success, false);
+  assert.equal((await sign({ signatureRevision })).success, false);
+  signature = { kind: "drawn", value: "10,10 100,100" };
+  assert.equal((await sign({ signatureRevision: proposalId })).success, false);
+  assert.equal(calls.length, 0);
+  assert.equal((await sign({ signatureRevision, name: "Another person" })).success, true);
+  assert.deepEqual(calls[0], ["sign_request_letter_with_profile_signature", {
+    p_proposal_id: proposalId, p_signature_revision: signatureRevision, p_expected_details_at: detailsAt,
+    p_body: null, p_closing: null,
   }]);
   assert.ok(refreshed.includes(`/faculty/events/${proposalId}/decision`));
   assert.ok(refreshed.includes(`/faculty/events/${proposalId}/letter`));
@@ -220,10 +242,53 @@ test("request letter signatures require consent and send the signed revision wit
   assert.deepEqual(calls[1], ["prepare_request_letter", {
     p_proposal_id: proposalId, p_action: "save_draft", p_body: body, p_closing: "", p_expected_details_at: detailsAt,
   }]);
-  assert.equal((await updateRequestLetter(proposalId, initial, approvalForm("sign_letter", { body, closing: "Respectfully,", consent: "yes", detailsAt }))).success, true);
-  assert.deepEqual(calls[2], ["prepare_request_letter", {
-    p_proposal_id: proposalId, p_action: "sign_letter", p_body: body, p_closing: "Respectfully,", p_expected_details_at: detailsAt,
+  assert.equal((await sign({ body, closing: "Respectfully,", signatureRevision })).success, true);
+  assert.deepEqual(calls[2], ["sign_request_letter_with_profile_signature", {
+    p_proposal_id: proposalId, p_signature_revision: signatureRevision, p_body: body, p_closing: "Respectfully,", p_expected_details_at: detailsAt,
   }]);
+});
+
+test("profile photo uploads use the signed-in account and accept only supported image data", async () => {
+  const writes = [];
+  let refreshes = 0;
+  const { updateProfilePhoto } = loadSource("src/app/(dashboard)/profile-photo-actions.ts", {
+    "next/cache": { refresh: () => { refreshes++; } },
+    "@/lib/auth/guard": { requireRole: async (roles) => {
+      assert.deepEqual(roles, ["FACULTY", "DEAN"]);
+      return { id: facultyId };
+    } },
+    "@/lib/supabase/server": { createClient: async () => ({ storage: {
+      from(bucket) {
+        assert.equal(bucket, "profile-photos");
+        return {
+          async upload(path, bytes, options) {
+            writes.push({ path, bytes: bytes.byteLength, options });
+            return { error: null };
+          },
+          async remove(paths) {
+            writes.push(paths);
+            return { error: null };
+          },
+        };
+      },
+    } }) },
+  });
+  const initial = { message: "", success: false };
+  const data = approvalForm("upload", { profileId: proposalId });
+  data.set("photo", new File(["<svg/>"], "wrong.png", { type: "image/png" }));
+  assert.equal((await updateProfilePhoto(initial, data)).success, false);
+  assert.deepEqual(writes, []);
+
+  const pngHeader = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+  data.set("photo", new File([pngHeader], "avatar.png"));
+  assert.equal((await updateProfilePhoto(initial, data)).success, true);
+  assert.deepEqual(writes[0], {
+    path: `${facultyId}/avatar`, bytes: 8,
+    options: { contentType: "image/png", upsert: true, cacheControl: "0" },
+  });
+  assert.equal((await updateProfilePhoto(initial, approvalForm("remove"))).success, true);
+  assert.deepEqual(writes[1], [`${facultyId}/avatar`]);
+  assert.equal(refreshes, 2);
 });
 
 test("approval actions validate stage input before committing changes", async () => {
@@ -495,6 +560,7 @@ test("a missing request migration is reported as an unsent request", async () =>
 function reviewHarness(status, options = {}) {
   const updates = [], revalidated = [], filters = [];
   const actions = loadSource("src/app/(dashboard)/dean/proposals/[id]/actions.ts", {
+    "server-only": {},
     "next/cache": { revalidatePath: (route) => revalidated.push(route) },
     "@/lib/auth/guard": { async requireRole(roles) {
       assert.deepEqual(roles, ["DEAN"]);

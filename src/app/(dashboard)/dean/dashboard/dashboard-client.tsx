@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import MetricCard from "@/components/metric-card";
+import ReportProblem from "@/components/report-problem";
 import { DashboardEmpty, DashboardIntro, dashboardHeroLink, dashboardPanel, dashboardTextLink } from "@/components/dashboard-overview";
 import { useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -342,6 +343,7 @@ export default function DeanDashboard({
             <div className="mt-6 space-y-4 text-sm leading-relaxed text-slate-600">
               <p>Use the status cards to switch between requests, reviews, VC approvals, approved events, and closed requests.</p>
               <p>Use the top search bar to find requests by event name, venue, or faculty member.</p>
+              <ReportProblem className="block rounded-xl bg-brand-primary px-4 py-3 font-semibold text-white">Report a problem or complaint</ReportProblem>
               <Link href="/dean/proposals" className="inline-flex items-center gap-1 font-semibold text-[#1E2B58] hover:underline">Open all requests <ArrowRight size={15} /></Link>
             </div>
           </section>

@@ -4,6 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth/guard";
+import { getProfilePreferences } from "@/lib/profile-preferences-server";
 import { z } from "zod";
 
 const reviewSchema = z.object({
@@ -21,7 +22,7 @@ export async function reviewProposal(
   _previousState: ReviewState,
   formData: FormData
 ): Promise<ReviewState> {
-  await requireRole(["DEAN"]);
+  const dean = await requireRole(["DEAN"]);
 
   const parsed = reviewSchema.safeParse({
     proposalId: formData.get("proposalId"),
@@ -43,6 +44,12 @@ export async function reviewProposal(
     return { success: false, message: "Refresh the request before using your saved signature." };
   }
   const supabase = await createClient();
+  if (signatureRevision?.success) {
+    const { signature } = await getProfilePreferences(supabase, dean.id);
+    if (signature?.revision !== signatureRevision.data) {
+      return { success: false, message: "Refresh the request and check your saved e-signature before approving." };
+    }
+  }
 
   const { data: proposal, error: fetchError } = await supabase
     .from("event_proposals")

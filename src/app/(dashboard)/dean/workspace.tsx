@@ -4,6 +4,8 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Bell, CalendarDays, CircleHelp, FileText, LayoutDashboard, UserRound, UsersRound, X } from "lucide-react";
+import { ProfileAvatar } from "@/components/profile-avatar";
+import ReportProblem from "@/components/report-problem";
 import WorkspaceTopBar, { workspaceInitials } from "@/components/workspace-top-bar";
 import { formatApprovalTime } from "@/lib/event-approval";
 import { getStatusLabel } from "../faculty/events/event-status";
@@ -46,10 +48,14 @@ export default function DeanWorkspace({ name, activity, children }: { name: stri
           })}
         </nav>
         <div className="mt-auto space-y-2 p-3">
+          <ReportProblem className="w-full rounded-xl border border-brand-border bg-brand-canvas p-4 text-left text-sm font-semibold text-brand-primary hover:bg-brand-selected">
+            Report a problem
+            <span className="mt-1 block text-xs font-normal text-text-secondary">Send an issue or complaint to DayzMark.</span>
+          </ReportProblem>
           <Link href="/dean/dashboard?panel=help" aria-current={onDashboard && panel === "help" ? "page" : undefined} className={sidebarClass(onDashboard && panel === "help")}><CircleHelp size={19} aria-hidden="true" />Help</Link>
           <Link href="/dean/profile" aria-current={onProfile ? "page" : undefined} className={sidebarClass(onProfile)}><UserRound size={19} aria-hidden="true" />Profile</Link>
           <Link href="/dean/profile" className="flex items-center gap-3 rounded-xl border-t border-brand-border p-3 hover:bg-brand-border">
-            <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-selected text-sm font-bold text-brand-primary">{initials}</span>
+            <ProfileAvatar initials={initials} className="size-9 rounded-full bg-brand-selected text-sm font-bold text-brand-primary" />
             <span className="min-w-0">
               <span className="block truncate text-sm font-bold text-brand-primary">{name}</span>
               <span className="block text-xs text-text-secondary">Dean</span>

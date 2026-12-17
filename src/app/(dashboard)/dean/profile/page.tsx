@@ -23,7 +23,7 @@ export default async function DeanProfilePage() {
       signatureSaved={preferences.available ? Boolean(preferences.signature) : null}
       personal={<ProfileForm values={account.details} canEdit saveAction={saveDeanProfile} />}
       workplace={<WorkplaceSettings values={preferences.values} available={preferences.available} missingMigration={preferences.missingMigration} />}
-      signature={<SignatureSettings fullName={name} role="DEAN" saved={preferences.signature} available={preferences.available} missingMigration={preferences.missingMigration} />}
+      signature={<SignatureSettings role="DEAN" saved={preferences.signature} available={preferences.available} missingMigration={preferences.missingMigration} />}
     />
   );
 }

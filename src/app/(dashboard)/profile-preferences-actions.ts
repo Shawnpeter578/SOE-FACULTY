@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guard";
 import { workplaceFields, type WorkplaceDetails } from "@/lib/profile-preferences";
-import { parseSignature } from "@/lib/profile-signature";
+import { parseDrawnSignature } from "@/lib/profile-signature";
 import { createClient } from "@/lib/supabase/server";
 
 export type PreferencesState = { success: boolean; message: string };
@@ -26,8 +26,8 @@ export async function saveProfilePreferences(_previous: PreferencesState, formDa
     changes = workplace;
     message = "Workplace details saved.";
   } else if (action === "save_signature") {
-    const signature = parseSignature({ kind: formData.get("kind"), value: formData.get("signature") });
-    if (!signature) return { success: false, message: "Type your name or draw a signature before saving." };
+    const signature = parseDrawnSignature({ kind: formData.get("kind"), value: formData.get("signature") });
+    if (!signature) return { success: false, message: "Draw your signature before saving." };
     changes = { signature };
     message = "E-signature saved.";
   } else if (action === "remove_signature") {

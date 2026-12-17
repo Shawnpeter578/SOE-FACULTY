@@ -163,16 +163,16 @@ export default function LetterPreview(props: LetterProps) {
               {hasUnsavedText && <p className="text-xs text-text-secondary">{ready ? "Changes require a new signature before printing." : "Unsaved changes"}</p>}
               <button name="action" value="save_draft" type="submit" className={`${secondaryButton} w-full disabled:opacity-50`} disabled={pending || !hasUnsavedText || !text.body.trim()}>Save draft</button>
               {(!ready || hasUnsavedText) && <>
-                <SignatureConsent name={faculty} saved={props.savedSignature} pending={pending} />
-                <button name="action" value="sign_letter" type="submit" disabled={pending || !text.body.trim()} className={`${button} w-full`}>{props.createdAt ? "Apply my e-signature" : "Generate and e-sign"}</button>
+                <SignatureConsent saved={props.savedSignature} pending={pending} />
+                <button name="action" value="sign_letter" type="submit" disabled={pending || !props.savedSignature || !text.body.trim()} className={`${button} w-full`}>{props.createdAt ? "Apply my e-signature" : "Generate and e-sign"}</button>
               </>}
             </form>
           ) : canUpdate && !props.facultySignedAt && (
             <form action={submit} className={`${panel} space-y-3`}>
               <input type="hidden" name="action" value="sign_letter" />
               <input type="hidden" name="detailsAt" value={props.detailsAt ?? ""} />
-              <SignatureConsent name={faculty} saved={props.savedSignature} pending={pending} required />
-              <button type="submit" disabled={pending} className={`${button} w-full`}>{pending ? "Recording signature…" : props.createdAt ? "Apply my e-signature" : "Generate and e-sign"}</button>
+              <SignatureConsent saved={props.savedSignature} pending={pending} required />
+              <button type="submit" disabled={pending || !props.savedSignature} className={`${button} w-full`}>{pending ? "Recording signature…" : props.createdAt ? "Apply my e-signature" : "Generate and e-sign"}</button>
             </form>
           )}
           {canPrint && <>
@@ -222,16 +222,24 @@ function PermissionLetterContent({ letter, body, closing }: { letter: RequestLet
   );
 }
 
-function SignatureConsent({ name, saved, pending, required }: { name: string; saved?: SavedSignature | null; pending: boolean; required?: boolean }) {
+function SignatureConsent({ saved, pending, required }: { saved?: SavedSignature | null; pending: boolean; required?: boolean }) {
+  if (!saved) return (
+    <p className="rounded-lg bg-brand-canvas p-2.5 text-sm text-text-secondary">
+      To sign this letter, open the E-signature tab in{" "}
+      <Link href="/faculty/profile" className="font-semibold text-brand-primary underline">your profile</Link>{" "}
+      and save a drawing.
+    </p>
+  );
+
   return (
     <>
-      {saved && <div className="rounded-lg bg-brand-canvas p-2.5">
+      <div className="rounded-lg bg-brand-canvas p-2.5">
         <input type="hidden" name="signatureRevision" value={saved.revision} />
         <SignaturePreview signature={saved} className="max-w-40" />
-      </div>}
+      </div>
       <label className="flex items-start gap-2.5 text-sm font-medium">
         <input type="checkbox" name="consent" value="yes" required={required} disabled={pending} className="mt-0.5 size-4 shrink-0 accent-brand-primary" />
-        {saved ? "I confirm that my saved e-signature may be applied to this letter." : `I confirm that my typed name, ${name}, is my e-signature on this request letter.`}
+        I confirm that my saved e-signature may be applied to this letter.
       </label>
     </>
   );

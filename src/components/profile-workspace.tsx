@@ -2,6 +2,9 @@
 
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowUpRight, Building2, IdCard, Mail, PenLine, UserRound } from "lucide-react";
+import { ProfileAvatar } from "./profile-avatar";
+import ProfilePhotoSettings from "./profile-photo-settings";
+import ReportProblem from "./report-problem";
 
 const sections = [
   { id: "personal", label: "Personal details", icon: UserRound },
@@ -28,7 +31,7 @@ export default function ProfileWorkspace({
   const [active, setActive] = useState<Section>("personal");
   const id = useId();
   const tabs = useRef<Partial<Record<Section, HTMLButtonElement | null>>>({});
-  const panels = { personal, workplace, signature };
+  const panels = { personal: <div className="space-y-5"><ProfilePhotoSettings />{personal}</div>, workplace, signature };
 
   function activate(section: Section) {
     setActive(section);
@@ -56,7 +59,7 @@ export default function ProfileWorkspace({
       <div className="grid items-start gap-4 @min-[49rem]:grid-cols-[minmax(0,1fr)_16rem] @min-[62rem]:grid-cols-[minmax(0,1fr)_17.5rem] sm:gap-5">
         <section aria-label="Profile settings" className="min-w-0 rounded-card border border-brand-border bg-brand-surface">
           <div className="flex min-w-0 flex-wrap items-center gap-3.5 rounded-t-card border-b border-brand-border bg-brand-canvas/70 px-4 py-5 sm:flex-nowrap sm:gap-4 sm:px-6">
-            <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-lg bg-brand-primary text-lg font-bold text-white sm:size-14 sm:text-xl">{initials}</span>
+            <ProfileAvatar initials={initials} className="size-12 rounded-lg bg-brand-primary text-lg font-bold text-white sm:size-14 sm:text-xl" />
             <div className="min-w-0 flex-1">
               <h2 className="text-xl font-bold tracking-tight text-text-primary [overflow-wrap:anywhere] sm:text-2xl">{name}</h2>
               <p className="mt-1 text-sm text-text-secondary [overflow-wrap:anywhere]">{affiliation}</p>
@@ -136,6 +139,7 @@ export default function ProfileWorkspace({
               </div>
             </dl>
           </section>
+          <ReportProblem className="rounded-xl border border-brand-border bg-white p-4 text-sm font-semibold text-brand-primary hover:bg-brand-selected lg:hidden">Report a problem or complaint</ReportProblem>
           {recent}
         </aside>
       </div>

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronDown, LayoutGrid, UserRound, UsersRound } from "lucide-react";
+import { ProfileAvatar } from "./profile-avatar";
 
 export default function FacultyWorkspaceSwitch({ name, initials, coFaculty, profileHref }: {
   name: string; initials: string; coFaculty: boolean; profileHref: string;
@@ -32,7 +33,7 @@ export default function FacultyWorkspaceSwitch({ name, initials, coFaculty, prof
         aria-label={`Switch workspace, ${coFaculty ? "Co-Faculty" : "Faculty"} active`}
         onClick={() => setOpen(!open)}
         className="flex min-h-11 items-center gap-1 rounded-full p-1 text-brand-primary hover:bg-brand-selected focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary sm:gap-2.5 xl:pr-2">
-        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-selected text-sm font-bold">{initials}</span>
+        <ProfileAvatar initials={initials} className="size-9 rounded-full bg-brand-selected text-sm font-bold" />
         <span className="hidden max-w-36 truncate text-sm font-semibold xl:block">{name}</span>
         <ChevronDown size={16} aria-hidden="true" className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>

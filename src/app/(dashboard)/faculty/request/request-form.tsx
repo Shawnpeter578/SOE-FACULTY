@@ -25,12 +25,11 @@ const EVENT_TYPES = ["Workshop", "Technical", "Cultural", "Sports", "Other", "Cu
 const VENUES = [
   "Seminar Hall", "LCRI (Robert Sequeira Hall)", "L F Rasquinha Hall", "Sanidhya Hall",
   "Maggis Hall", "Eric Mathias Hall", "Joseph Willy Hall",
-  "Innovation Hall", "Main Auditorium", "Seminar Room A", "Other",
+  "Innovation Hall", "Other",
 ];
 const DEPARTMENTS = [
   "Computer Science Engineering", "Information Science Engineering",
   "Computer Science in Artificial Intelligence", "Electronics and Communication Engineering",
-  "Computer Science", "Electronics", "Mechanical",
 ];
 const STEP_FIELDS: FieldName[][] = [
   ["title", "event_type", "custom_event_type", "description", "objectives", "resource_person"],

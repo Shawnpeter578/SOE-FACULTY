@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { ProfilePhotoProvider } from "@/components/profile-avatar";
+import { PROFILE_PHOTO_BUCKET, profilePhotoPath } from "@/lib/profile-photo";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function DashboardLayout({
@@ -14,5 +16,8 @@ export default async function DashboardLayout({
     redirect("/login");
   }
 
-  return <>{children}</>;
+  const { data: photo } = await supabase.storage.from(PROFILE_PHOTO_BUCKET)
+    .createSignedUrl(profilePhotoPath(data.claims.sub), 3600);
+
+  return <ProfilePhotoProvider photo={photo?.signedUrl ?? null}>{children}</ProfilePhotoProvider>;
 }

@@ -48,7 +48,7 @@ export default async function FacultyProfilePage() {
         signatureSaved={preferences.available ? Boolean(preferences.signature) : null}
         personal={<ProfileForm values={values} canEdit={!needsMigration} />}
         workplace={<WorkplaceSettings values={preferences.values} available={preferences.available} missingMigration={preferences.missingMigration} />}
-        signature={<SignatureSettings fullName={values.fullName} role="FACULTY" saved={preferences.signature} available={preferences.available} missingMigration={preferences.missingMigration} />}
+        signature={<SignatureSettings role="FACULTY" saved={preferences.signature} available={preferences.available} missingMigration={preferences.missingMigration} />}
         recent={
           <section className="min-w-0 rounded-card border border-brand-border bg-brand-surface px-4 py-4 sm:px-5">
             <div className="flex flex-wrap items-center justify-between gap-2">

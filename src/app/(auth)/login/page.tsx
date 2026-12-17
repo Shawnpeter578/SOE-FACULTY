@@ -241,16 +241,6 @@ export default function LoginPage() {
               )}
             </button>
           </form>
-
-          {/* Help Footer */}
-          <div className="mt-8 text-center">
-            <p className="text-[14px] text-slate-500">
-              Need help?{" "}
-              <span className="font-medium text-[#182855]">
-                Contact your administrator.
-              </span>
-            </p>
-          </div>
         </div>
 
         {/* Mobile Tagline */}

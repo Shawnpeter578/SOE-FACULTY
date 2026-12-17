@@ -10,7 +10,7 @@ import { z } from "zod";
 const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email address."),
   password: z.string().min(1, "Password is required."),
-  role: z.enum(["Faculty", "Dean"]),
+  role: z.enum(["Faculty", "Dean", "Admin"]),
 });
 
 export type LoginState = {
@@ -75,6 +75,7 @@ export async function login(
   const requestedRole = {
     Faculty: "FACULTY",
     Dean: "DEAN",
+    Admin: "ADMIN",
   }[role];
   const temporaryDeanPreview =
     role === "Dean" && isTemporaryDeanPreviewEnabled();
@@ -99,6 +100,7 @@ export async function login(
   revalidatePath("/", "layout");
 
   // Route from the role assigned to this account, never from the form selection.
+  if (profile.role === "ADMIN") redirect("/admin");
   if (profile.role === "DEAN" || temporaryDeanPreview) {
     redirect("/dean/dashboard");
   }
