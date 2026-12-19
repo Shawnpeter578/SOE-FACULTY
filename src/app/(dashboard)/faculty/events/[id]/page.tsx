@@ -1,13 +1,13 @@
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { requireRole } from "@/lib/auth/guard";
+import { getFacultyProfile } from "../../session";
 import { createClient } from "@/lib/supabase/server";
 import { signProposalAttachments } from "@/lib/supabase/proposal-attachments";
 import { EVENT_DOCUMENT_BUCKET, vcApprovalFileName, type ApprovalEvent } from "@/lib/event-approval";
 import EventDetail from "./event-detail";
 
 export default async function FacultyRequestDetailsPage({ params }: { params: Promise<{ id: string }> }) {
-  const profile = await requireRole(["FACULTY"]);
+  const profile = await getFacultyProfile();
   const { id } = await params;
   if (!z.string().uuid().safeParse(id).success) notFound();
   const supabase = await createClient();

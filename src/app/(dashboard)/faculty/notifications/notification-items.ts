@@ -11,7 +11,32 @@ export type FacultyNotification = {
   tone: "positive" | "attention" | "neutral";
 };
 
-export type FacultyNotificationFeed = { facultyId: string; items: FacultyNotification[] };
+export type FacultyNotificationFeed = { facultyId: string; items: FacultyNotification[]; version: string };
+
+export type TeamUpdate = {
+  id: string; committee_id: string; submitted_by: string | null; submitted_by_name: string;
+  details: string; file_name: string | null; created_at: string;
+};
+
+export function coFacultyItems(
+  facultyId: string,
+  committees: { id: string; name: string; event_title: string }[],
+  updates: TeamUpdate[],
+): FacultyNotification[] {
+  const assigned = new Map(committees.map((team) => [team.id, team]));
+  return updates.flatMap((update) => {
+    const team = assigned.get(update.committee_id);
+    if (!team || update.submitted_by === facultyId) return [];
+    return [{
+      id: `co-update:${update.id}`, proposalId: "",
+      href: `/faculty/co-faculty/committees/${team.id}${update.file_name ? "?view=files" : ""}`,
+      title: team.event_title,
+      message: `${update.submitted_by_name} ${update.file_name ? "shared a file" : "posted an update"} in ${team.name}`,
+      note: update.file_name || update.details.slice(0, 160),
+      at: update.created_at, tone: update.file_name ? "positive" : "neutral",
+    }];
+  });
+}
 
 export type DeanReview = {
   id: string;

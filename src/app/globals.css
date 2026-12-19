@@ -34,6 +34,36 @@
   }
 }
 
+@keyframes workspace-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-dean-workspace] main > div, [data-workspace-content] > div,
+  :is([data-faculty-workspace], [data-dean-workspace]) dialog[open],
+  .workspace-enter, #faculty-workspace-choices, #faculty-notification-popover {
+    animation: workspace-enter 160ms ease-out;
+  }
+
+  :is([data-dean-workspace], [data-faculty-workspace]) :where(a, button, input, textarea, select) {
+    transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease,
+      box-shadow 140ms ease, scale 120ms ease;
+  }
+
+  :is([data-dean-workspace], [data-faculty-workspace]) button:enabled:active {
+    scale: 0.98;
+  }
+
+  :is([data-dean-workspace], [data-faculty-workspace]) button[aria-pressed]:hover {
+    box-shadow: 0 3px 12px rgb(21 41 97 / 7%);
+  }
+}
+
+:is([data-dean-workspace], [data-faculty-workspace]) :where(a, button:enabled) {
+  cursor: pointer;
+}
+
 :root {
   --background: #ffffff;
   --foreground: #171717;

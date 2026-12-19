@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import ExpandableTextarea from "@/components/expandable-textarea";
 import { updateProposal, type EditProposalState } from "./actions";
 
 type Proposal = {
@@ -48,8 +49,8 @@ export default function EditProposalForm({
       </div>
 
       <div>
-        <label htmlFor="description">Description</label>
-        <textarea
+        <ExpandableTextarea
+          label="Description"
           id="description"
           name="description"
           defaultValue={proposal.description}
@@ -65,8 +66,8 @@ export default function EditProposalForm({
       </div>
 
       <div>
-        <label htmlFor="objectives">Objectives</label>
-        <textarea
+        <ExpandableTextarea
+          label="Objectives"
           id="objectives"
           name="objectives"
           defaultValue={proposal.objectives ?? ""}

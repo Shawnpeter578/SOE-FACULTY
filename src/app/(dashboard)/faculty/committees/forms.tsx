@@ -1,6 +1,7 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useContext, useEffect, useRef, useState } from "react";
+import { DraftsContext } from "./drafts";
 import { useRouter } from "next/navigation";
 import { CircleCheck, Ellipsis, Paperclip, Pencil, Plus, Search, Send, Trash2, UserRound, X } from "lucide-react";
 import { COMMITTEE_FILE_ACCEPT } from "@/lib/validation/committee-attachments";
@@ -200,6 +201,8 @@ export function DeleteCommitteeFileForm({ id, name }: { id: string; name: string
 }
 
 export function CommitteeUpdateForm({ committeeId, href, confirmFileSent, compact = false }: { committeeId: string; href: string; confirmFileSent: boolean; compact?: boolean }) {
+  const drafts = useContext(DraftsContext);
+  const [message, setMessage] = useState(() => drafts?.get(committeeId) ?? "");
   const form = useRef<HTMLFormElement>(null);
   const sentDialog = useRef<HTMLDialogElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -213,7 +216,9 @@ export function CommitteeUpdateForm({ committeeId, href, confirmFileSent, compac
       form.current?.reset();
       setFileName("");
       setDroppedFile(null);
-      router.replace(href, { scroll: false });
+      setMessage("");
+      if (drafts && drafts.get(committeeId) === data.get("details")) drafts.delete(committeeId);
+      if (!compact || (form.current && window.location.search.includes("page="))) router.replace(href, { scroll: false });
       if (confirmFileSent && data.has("file")) sentDialog.current?.showModal();
     }
     return response;
@@ -251,7 +256,19 @@ export function CommitteeUpdateForm({ committeeId, href, confirmFileSent, compac
       <div className={compact ? "space-y-2" : "rounded-2xl border border-brand-border bg-brand-canvas/60 p-2.5 focus-within:border-brand-primary/40"}>
         {dragging && <p className="rounded-xl border border-dashed border-brand-primary bg-brand-selected p-3 text-center text-sm font-semibold text-brand-primary">Drop a file to attach it</p>}
         <label className={compact ? "block" : "block px-2 pt-1 text-xs font-semibold text-brand-primary"}><span className={compact ? "sr-only" : undefined}>Message</span>
-          <textarea name="details" rows={compact ? 1 : 2} maxLength={4000} disabled={pending} className={compact ? "block min-h-11 w-full resize-y rounded-xl border border-brand-border px-3 py-2.5 text-sm text-text-primary placeholder:text-text-secondary focus-visible:outline-2 focus-visible:outline-brand-primary" : "mt-1 block min-h-14 w-full resize-y bg-transparent text-sm text-text-primary outline-none placeholder:text-text-secondary disabled:opacity-60"} placeholder="Write to your committee…" />
+          <textarea name="details" rows={compact ? 1 : 2} maxLength={4000} disabled={pending}
+            value={message}
+            onChange={(event) => {
+              setMessage(event.target.value);
+              drafts?.set(committeeId, event.target.value);
+            }}
+            onKeyDown={(event) => {
+              if (compact && event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) {
+                event.preventDefault();
+                if (event.currentTarget.value.trim() || fileName) form.current?.requestSubmit();
+              }
+            }}
+            className={compact ? "block min-h-11 w-full resize-y rounded-xl border border-brand-border px-3 py-2.5 text-sm text-text-primary placeholder:text-text-secondary focus-visible:outline-2 focus-visible:outline-brand-primary" : "mt-1 block min-h-14 w-full resize-y bg-transparent text-sm text-text-primary outline-none placeholder:text-text-secondary disabled:opacity-60"} placeholder="Write to your committee…" />
         </label>
         {fileName && <div className="mb-2 flex min-w-0 items-center gap-2 rounded-xl border border-brand-border bg-white px-2.5 py-1.5 text-sm text-brand-primary">
           <Paperclip size={15} className="shrink-0" aria-hidden="true" />

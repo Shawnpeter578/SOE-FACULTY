@@ -29,7 +29,7 @@ export async function updateProfilePhoto(_previous: PreferencesState, formData: 
   if (error) return {
     success: false,
     message: error.message.toLowerCase().includes("bucket not found")
-      ? "Photo uploads require the latest DayzMark database update."
+      ? "Photo uploads require the latest After Five database update."
       : "Could not upload your photo. Try again.",
   };
   refresh();

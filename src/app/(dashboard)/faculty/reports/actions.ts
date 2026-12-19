@@ -21,6 +21,7 @@ export async function sendEventReport(eventId: string, revision: string) {
     return { success: false, message };
   }
   revalidatePath("/faculty/reports");
+  revalidatePath("/faculty/dashboard");
   revalidatePath("/dean/reports");
   revalidatePath("/dean/reports/[id]", "page");
   return { success: true, message: "Reports sent to the Dean." };

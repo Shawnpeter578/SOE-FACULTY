@@ -1,4 +1,4 @@
-## Backend Architecture Update — DayzMark
+## Backend Architecture Update — After Five
 
 ### Overview
 
@@ -91,9 +91,32 @@ Dashboard visibility alone will not be considered an authorization mechanism. Se
 
 Further modules will be developed on top of this foundation.
 
-### Committee assignment emails and upload reminders
+### Co-faculty invitations via Brevo Free
 
-Apply the Supabase migrations with `supabase db push` and deploy the updated app. In Render, create or update the existing Node **Cron Job** from this repository. Use `npm ci` as the build command, `node scripts/send-committee-reminders.mjs` as the run command, and `*/5 * * * *` to check every five minutes. The job runs separately from the web service and can link to a DayzMark site hosted elsewhere.
+Deploy After Five at a public HTTPS address and run `supabase db push`. The migration installs the Supabase Cron job `dayzmark-committee-assignments`. It checks for new assignments every minute, including the second coordinator on a committee. Invitations do not require a Render job.
+
+In Brevo, verify your sender and enable transactional email. [Generate an API key](https://help.brevo.com/hc/en-us/articles/209467485-Create-and-manage-your-API-keys) with permission to send transactional email. Add these three entries in the linked project's Supabase Vault under Secrets.
+
+| Secret name | Value |
+| --- | --- |
+| `BREVO_API_KEY` | Brevo API key for sending transactional email |
+| `DAYZMARK_FROM_EMAIL` | Bare verified sender email address |
+| `DAYZMARK_APP_URL` | Public HTTPS origin of the deployed app, without a path |
+
+Keep the key out of source control and client environment variables. With only the Supabase job running, assignments wait for all three settings and a confirmed recipient address. Removing a coordinator or archiving a committee cancels pending invitations. Provider failures retry after 15 minutes. Each message includes a link to `/committee-reminders/<committee-id>` that resumes after Faculty sign-in.
+
+Run this read-only check as the database owner. Configuration checks the presence and format of settings. Confirm final delivery in Brevo's transactional logs.
+
+```sql
+select public.committee_brevo_ready() as configured,
+  count(*) filter (where sent_at is null and cancelled_at is null) as pending,
+  count(*) filter (where sent_at is not null) as provider_accepted
+from public.committee_assignment_emails;
+```
+
+### Optional Resend worker for upload reminders
+
+In Render, create or update a Node **Cron Job** from this repository. Use `npm ci` as the build command, `node scripts/send-committee-reminders.mjs` as the run command, and `*/5 * * * *` to check every five minutes. Update any existing worker to this version before enabling Brevo to prevent duplicate invitations.
 
 Set these environment variables on the cron job:
 
@@ -102,6 +125,6 @@ Set these environment variables on the cron job:
 - `EVENTDESK_APP_URL` for the deployed app's HTTPS URL.
 - `RESEND_API_KEY` and `EVENTDESK_REMINDER_FROM` for your verified Resend sender.
 
-Each new co-faculty assignment queues an email with the event, responsibilities, event lead, and a committee link that resumes after Faculty sign-in. Assignments made before the migration are excluded. Failed assignment sends can retry after 30 minutes. The same job checks for upload reminders 72 hours after the event ends in IST if the coordinator has never shared an attachment in the committee. When an older request has no end time, the job uses the end of the event’s final day.
+The worker skips assignments when Brevo is configured. Otherwise it also sends assignment emails via Resend. It checks for upload reminders 72 hours after the event ends in IST if the coordinator has never shared an attachment in the committee. When an older request has no end time, the job uses the end of the event’s final day.
 
 To check eligibility without sending email or marking anything as sent, run `node scripts/send-committee-reminders.mjs --dry-run` with the two Supabase variables configured.

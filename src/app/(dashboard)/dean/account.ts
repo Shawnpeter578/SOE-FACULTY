@@ -5,10 +5,11 @@ import { requireRole } from "@/lib/auth/guard";
 import { createClient } from "@/lib/supabase/server";
 import { profileFields, type FacultyProfileFields } from "../faculty/profile/profile-fields";
 
+export const getDeanProfile = cache(() => requireRole(["DEAN"]));
+
 export const getDeanAccount = cache(async () => {
-  const profile = await requireRole(["DEAN"]);
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.getUser();
+  const [profile, { data, error }] = await Promise.all([getDeanProfile(), supabase.auth.getUser()]);
   if (error || data.user?.id !== profile.id) throw new Error("Unable to load your dean profile.");
 
   const saved = data.user.user_metadata?.eventdesk_dean_contact as Record<string, unknown> | undefined;

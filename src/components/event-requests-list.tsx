@@ -67,10 +67,11 @@ function getPeriod(start: string, end: string, today: string): Exclude<Period, "
   return end < today ? "past" : "ongoing";
 }
 
-export default function EventRequestsList({ requests, searchParams, workspace = "faculty" }: {
+export default function EventRequestsList({ requests, searchParams, workspace = "faculty", onFilter }: {
   requests: EventListRequest[];
   searchParams: SearchParams;
   workspace?: "faculty" | "dean";
+  onFilter?: (url: string) => void;
 }) {
   const isDean = workspace === "dean";
   const basePath = isDean ? "/dean/proposals" : "/faculty/events";
@@ -111,6 +112,17 @@ export default function EventRequestsList({ requests, searchParams, workspace = 
   const visible = matching.slice(first, first + pageSize);
   const hasFilters = Boolean(query || status !== "all" || period !== "all");
 
+  function filterLink(url: string) {
+    if (!onFilter) return { href: url };
+    return {
+      href: url, prefetch: false as const,
+      onNavigate(event: { preventDefault(): void }) {
+        event.preventDefault();
+        onFilter(url);
+      },
+    };
+  }
+
   function href(changes: { status?: StatusFilter; date?: Period; sort?: typeof sort; page?: number }) {
     const next = { status, date: period, sort, page: 1, ...changes };
     const params = new URLSearchParams();
@@ -138,21 +150,28 @@ export default function EventRequestsList({ requests, searchParams, workspace = 
       <section aria-label="Event requests" className={`${facultyCardClass} overflow-hidden`}>
         <div className="space-y-5 border-b border-slate-100 px-4 py-5 sm:px-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Form action={basePath} scroll={false} role="search" aria-label="Search event requests" className="flex min-h-12 w-full max-w-sm items-center rounded-full border border-brand-border bg-brand-canvas pr-1.5 transition-colors focus-within:border-brand-primary focus-within:bg-brand-surface focus-within:ring-2 focus-within:ring-brand-primary/15">
+            <Form action={basePath} scroll={false} onSubmit={onFilter ? (event) => {
+              event.preventDefault();
+              const params = new URLSearchParams(href({}).split("?")[1]);
+              const text = String(new FormData(event.currentTarget).get("q") ?? "").trim();
+              if (text) params.set("q", text);
+              else params.delete("q");
+              onFilter(params.size ? `${basePath}?${params}` : basePath);
+            } : undefined} role="search" aria-label="Search event requests" className="flex min-h-12 w-full max-w-sm items-center rounded-full border border-brand-border bg-brand-canvas pr-1.5 transition-colors focus-within:border-brand-primary focus-within:bg-brand-surface focus-within:ring-2 focus-within:ring-brand-primary/15">
               <input key={query} name="q" defaultValue={query} type="search" maxLength={120} aria-label={isDean ? "Event title, venue or faculty member" : "Event title or venue"} placeholder={isDean ? "Search events or faculty" : "Search by title or venue"} className="min-h-11 min-w-0 flex-1 bg-transparent pl-4 pr-2 text-base text-text-primary outline-none placeholder:text-text-secondary sm:text-sm" />
               <input type="hidden" name="status" value={status} />
               <input type="hidden" name="date" value={period} />
               <input type="hidden" name="sort" value={sort} />
               <button type="submit" aria-label="Search events" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-primary text-white transition-colors hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"><Search size={18} aria-hidden="true" /></button>
             </Form>
-            <Link href={href({ sort: sort === "newest" ? "date" : "newest" })} scroll={false} aria-label={sort === "newest" ? "Sort by event date, earliest first" : "Sort by newest request"} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-[#1E2B58] hover:bg-slate-50">
+            <Link {...filterLink(href({ sort: sort === "newest" ? "date" : "newest" }))} scroll={false} aria-label={sort === "newest" ? "Sort by event date, earliest first" : "Sort by newest request"} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-[#1E2B58] hover:bg-slate-50">
               <ArrowDownWideNarrow size={16} aria-hidden="true" /> {sort === "newest" ? "Newest requests" : "Earliest event date"}
             </Link>
           </div>
 
           <nav aria-label="Request status" className="flex flex-wrap items-center gap-2">
             {statusKeys.filter((key) => key !== "drafts" || key === status || counts.drafts > 0).map((key) => (
-              <Link key={key} href={href({ status: key })} scroll={false} aria-current={key === status ? "true" : undefined} className={`inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors ${key === status ? "bg-[#1E2B58] text-white" : "bg-slate-50 text-slate-700 hover:bg-slate-100"}`}>
+              <Link key={key} {...filterLink(href({ status: key }))} scroll={false} aria-current={key === status ? "true" : undefined} className={`inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors ${key === status ? "bg-[#1E2B58] text-white" : "bg-slate-50 text-slate-700 hover:bg-slate-100"}`}>
                 {statuses[key]} <span className={`tabular-nums text-xs ${key === status ? "text-slate-200" : "text-slate-500"}`}>{counts[key]}</span>
               </Link>
             ))}
@@ -162,17 +181,17 @@ export default function EventRequestsList({ requests, searchParams, workspace = 
             <nav aria-label="Event dates" className="flex flex-wrap items-center gap-1.5">
               <CalendarDays size={16} className="mr-1 text-slate-500" aria-hidden="true" />
               {periodKeys.map((key) => (
-                <Link key={key} href={href({ date: key })} scroll={false} aria-current={key === period ? "true" : undefined} className={`rounded-md px-2 py-1 text-xs font-semibold ${key === period ? "bg-[#EEF2F6] text-[#1E2B58]" : "text-slate-600 hover:bg-slate-50 hover:text-[#1E2B58]"}`}>
+                <Link key={key} {...filterLink(href({ date: key }))} scroll={false} aria-current={key === period ? "true" : undefined} className={`rounded-md px-2 py-1 text-xs font-semibold ${key === period ? "bg-[#EEF2F6] text-[#1E2B58]" : "text-slate-600 hover:bg-slate-50 hover:text-[#1E2B58]"}`}>
                   {periods[key]}
                 </Link>
               ))}
             </nav>
-            {hasFilters && <Link href={basePath} scroll={false} className="text-xs font-semibold text-[#1E2B58] hover:underline">Clear filters</Link>}
+            {hasFilters && <Link {...filterLink(basePath)} scroll={false} className="text-xs font-semibold text-[#1E2B58] hover:underline">Clear filters</Link>}
           </div>
         </div>
 
         {visible.length ? (
-          <ul className="divide-y divide-slate-100">
+          <ul key={href({ page })} className="workspace-enter divide-y divide-slate-100">
             {visible.map((request) => <EventRow key={request.id} request={request} basePath={basePath} isDean={isDean} />)}
           </ul>
         ) : (
@@ -182,7 +201,7 @@ export default function EventRequestsList({ requests, searchParams, workspace = 
             </div>
             <h2 className="mt-4 text-lg font-bold text-slate-900">{hasFilters ? "No matching requests" : "No event requests yet"}</h2>
             <p className="mt-1 text-sm text-slate-600">{hasFilters ? "Try a different search or reset your filters." : isDean ? "Submitted faculty requests will appear here." : "Your requests and their approval progress will appear here."}</p>
-            {(hasFilters || !isDean) && <Link href={hasFilters ? basePath : "/faculty/request"} className="mt-4 inline-block text-sm font-semibold text-[#1E2B58] hover:underline">
+            {(hasFilters || !isDean) && <Link {...filterLink(hasFilters ? basePath : "/faculty/request")} className="mt-4 inline-block text-sm font-semibold text-[#1E2B58] hover:underline">
               {hasFilters ? "Reset filters" : "Start an event request"}
             </Link>}
           </div>
@@ -193,9 +212,9 @@ export default function EventRequestsList({ requests, searchParams, workspace = 
             <p>{first + 1}–{first + visible.length} of {matching.length} {matching.length === 1 ? "request" : "requests"}</p>
             {pages > 1 && (
               <nav aria-label="Event pages" className="flex items-center gap-3">
-                {page > 1 && <Link aria-label="Previous page" href={href({ page: page - 1 })} className="rounded-lg border border-slate-200 p-1.5 hover:bg-slate-50"><ChevronLeft size={17} aria-hidden="true" /></Link>}
+                {page > 1 && <Link aria-label="Previous page" {...filterLink(href({ page: page - 1 }))} className="rounded-lg border border-slate-200 p-1.5 hover:bg-slate-50"><ChevronLeft size={17} aria-hidden="true" /></Link>}
                 <span className="tabular-nums">{page} / {pages}</span>
-                {page < pages && <Link aria-label="Next page" href={href({ page: page + 1 })} className="rounded-lg border border-slate-200 p-1.5 hover:bg-slate-50"><ChevronRight size={17} aria-hidden="true" /></Link>}
+                {page < pages && <Link aria-label="Next page" {...filterLink(href({ page: page + 1 }))} className="rounded-lg border border-slate-200 p-1.5 hover:bg-slate-50"><ChevronRight size={17} aria-hidden="true" /></Link>}
               </nav>
             )}
           </footer>

@@ -1,5 +1,6 @@
+import { AfterFive } from "@/components/after-five";
 import Link from "next/link";
-import { ChevronDown, ImageIcon, Inbox } from "lucide-react";
+import { ChevronDown, ImageIcon } from "lucide-react";
 import LogoutButton from "@/components/logout-button";
 import { createClient } from "@/lib/supabase/server";
 import { AdminLogin, TicketStatus } from "./controls";
@@ -34,7 +35,7 @@ export default async function AdminPage({ searchParams }: {
   return <main className="min-h-dvh bg-brand-canvas text-brand-primary">
     <header className="border-b border-brand-border bg-white">
       <div className="mx-auto flex max-w-5xl items-center gap-3 px-5 py-4">
-        <Inbox size={22} /><strong>DayzMark</strong>
+        <AfterFive />
         <span className="ml-auto truncate text-sm">{account.full_name}</span>
         <LogoutButton />
       </div>

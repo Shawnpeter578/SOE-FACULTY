@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import MetricCard from "@/components/metric-card";
-import ReportProblem from "@/components/report-problem";
 import { DashboardEmpty, DashboardIntro, dashboardHeroLink, dashboardPanel, dashboardTextLink } from "@/components/dashboard-overview";
-import { useState, useSyncExternalStore } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import type { DeanActivity } from "../workspace";
+import { useEffect, useMemo, useState } from "react";
+import type { DeanActivity } from "../activity-key";
+import { useReadActivity } from "@/components/notification-state";
+import { activityLabel } from "../notifications";
 import {
   ArrowRight,
   Bell,
@@ -34,73 +34,44 @@ export type DashboardItem = {
   href: string;
   person: string;
   updatedAt: string;
-  reviewNote: string | null;
 };
 
 type DashboardTab = "new" | "review" | "vc" | "approved" | "closed";
 
-function notificationKey(request: DashboardItem) {
-  return `${request.id}:${request.updatedAt}`;
-}
-
-function subscribeToStorage(callback: () => void) {
-  window.addEventListener("storage", callback);
-  return () => window.removeEventListener("storage", callback);
-}
-
-function readSeenRequests(stored: string) {
-  try {
-    const keys: unknown = JSON.parse(stored);
-    return Array.isArray(keys) ? keys.filter((key): key is string => typeof key === "string") : [];
-  } catch {
-    return [];
-  }
+function entry(request: DashboardItem) {
+  return { id: request.id, at: request.updatedAt };
 }
 
 function NewRequestAlert({ deanId, requests }: { deanId: string; requests: DashboardItem[] }) {
-  const storageKey = `eventdesk:seen-requests:${deanId}`;
-  const [acknowledged, setAcknowledged] = useState<string[]>([]);
-  const stored = useSyncExternalStore(
-    subscribeToStorage,
-    () => {
-      try {
-        return sessionStorage.getItem(storageKey) ?? "[]";
-      } catch {
-        return "[]";
-      }
-    },
-    () => null,
-  );
-  const seen = new Set([...readSeenRequests(stored ?? "[]"), ...acknowledged]);
-  const unseen = stored === null ? [] : requests.filter((request) => !seen.has(notificationKey(request)));
+  const { isUnread, markRead } = useReadActivity(deanId);
+  const unseen = requests.filter((request) => isUnread(entry(request)));
   const latest = unseen[0];
-
-  function acknowledge(requestsToDismiss: DashboardItem[]) {
-    const updated = [...seen, ...requestsToDismiss.map(notificationKey)];
-    setAcknowledged(updated);
-    try {
-      sessionStorage.setItem(storageKey, JSON.stringify(updated));
-    } catch {
-      // Dismissal still applies while this dashboard is open.
-    }
-  }
-
-  if (!latest) return null;
+  const [hidden, setHidden] = useState("");
+  const [paused, setPaused] = useState(false);
+  const key = latest ? `${latest.id}:${latest.updatedAt}` : "";
+  useEffect(() => {
+    if (!key || paused) return;
+    const timer = window.setTimeout(() => setHidden(key), 8000);
+    return () => window.clearTimeout(timer);
+  }, [key, paused]);
+  if (!latest || hidden === key) return null;
 
   return (
-    <aside aria-label="New request notification" className="fixed inset-x-4 top-4 z-50 max-w-sm rounded-2xl border border-slate-200 bg-white p-4 shadow-lg sm:left-auto sm:right-6 sm:top-6 sm:w-full">
+    <aside aria-label="New request notification" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}
+      className="workspace-enter fixed inset-x-4 bottom-20 z-[5] max-w-sm rounded-2xl border border-slate-200 bg-white p-4 shadow-lg sm:left-auto sm:right-6 sm:w-full lg:bottom-6">
       <div className="flex items-start gap-3">
         <span className="rounded-full bg-slate-50 p-2 text-[#1E2B58]"><Bell size={18} aria-hidden="true" /></span>
         <div role="status" className="min-w-0 flex-1">
           <p className="text-sm font-bold">{unseen.length === 1 ? "New event request" : `${unseen.length} new event requests`}</p>
-          <p className="mt-1 break-words text-sm">{latest.title}</p>
+          <p className="mt-1 line-clamp-2 break-words text-sm">{latest.title}</p>
           <p className="mt-1 text-xs text-slate-500">Submitted by {latest.person}</p>
         </div>
-        <button type="button" onClick={() => acknowledge(unseen)} aria-label="Dismiss new request notification" className="rounded-md p-1 text-[#1E2B58] hover:bg-slate-100">
+        <button type="button" onClick={() => markRead(unseen.map(entry))} aria-label="Dismiss new request notification" className="rounded-md p-1 text-[#1E2B58] hover:bg-slate-100">
           <X size={18} />
         </button>
       </div>
-      <Link href={latest.href} onClick={() => acknowledge([latest])} className="ml-12 mt-3 inline-flex items-center gap-1 text-sm font-semibold text-[#1E2B58] hover:underline">
+      <Link href={latest.href} onClick={() => markRead([entry(latest)])} className="ml-12 mt-3 inline-flex items-center gap-1 text-sm font-semibold text-[#1E2B58] hover:underline">
         {unseen.length === 1 ? "Review request" : "Review latest request"} <ArrowRight size={14} aria-hidden="true" />
       </Link>
     </aside>
@@ -140,7 +111,7 @@ const statusColors: Record<string, string> = {
 };
 
 const requestsPerPage = 5;
-const actionClass = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1E2B58] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#162044] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E2B58]";
+const actionClass = "relative inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#1E2B58] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#162044] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E2B58]";
 
 function formatDate(value: string, options?: Intl.DateTimeFormatOptions) {
   const date = new Date(`${value.slice(0, 10)}T12:00:00`);
@@ -180,21 +151,15 @@ export default function DeanDashboard({
 }) {
   const [selectedTab, setSelectedTab] = useState<DashboardTab | null>(null);
   const [page, setPage] = useState(0);
-  const router = useRouter();
-  const panel = useSearchParams().get("panel");
-  const showHelp = panel === "help";
 
-  function closePanel() {
-    router.replace("/dean/dashboard", { scroll: false });
-  }
-
-  const groups: Record<DashboardTab, DashboardItem[]> = {
+  const { markRead } = useReadActivity(deanId);
+  const groups = useMemo(() => ({
     new: proposals.filter((item) => item.status === "SUBMITTED"),
     review: proposals.filter((item) => ["UNDER_REVIEW", "CHANGES_REQUESTED"].includes(item.status)),
     vc: events.filter((item) => item.status === "AWAITING_VC_DOCUMENT"),
     approved: events.filter((item) => item.status === "OFFICIALLY_APPROVED"),
     closed: [...proposals.filter((item) => item.status === "REJECTED"), ...events.filter((item) => item.status === "REJECTED_BY_VC")],
-  };
+  }), [proposals, events]);
 
   const tabs = Object.keys(tabLabels) as DashboardTab[];
   const activeTab = selectedTab ?? tabs.find((tab) => groups[tab].length > 0) ?? "new";
@@ -223,7 +188,7 @@ export default function DeanDashboard({
           summary={needsDecision ? <>
             <p className="text-xs font-semibold text-blue-100">{awaitingReview} {awaitingReview === 1 ? "request" : "requests"} awaiting your review</p>
             <p className="mt-1.5 break-words text-base font-bold">{needsDecision.title}</p>
-            <Link href={needsDecision.href} className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-white hover:underline">Open request <ArrowRight size={15} aria-hidden="true" /></Link>
+            <Link onClick={() => markRead([entry(needsDecision)])} href={needsDecision.href} className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-white hover:underline">Open request <ArrowRight size={15} aria-hidden="true" /></Link>
           </> : <>
             <p className="text-xs font-semibold text-blue-100">Review queue</p>
             <p className="mt-1.5 text-base font-bold">{firstLogin ? "Ready for your first request" : "All caught up"}</p>
@@ -241,7 +206,7 @@ export default function DeanDashboard({
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-4 sm:px-5">
               <div>
                 <h2 id="dean-queue-heading" className="text-xl font-bold tracking-tight text-brand-primary">Request queue</h2>
-                <p className="mt-0.5 text-sm text-text-secondary">{tabLabels[activeTab]}</p>
+                <p aria-live="polite" className="mt-0.5 text-sm text-text-secondary">{tabLabels[activeTab]}</p>
               </div>
               <Link href="/dean/proposals" className={dashboardTextLink}>All requests <ArrowRight size={16} aria-hidden="true" /></Link>
             </div>
@@ -251,11 +216,11 @@ export default function DeanDashboard({
                 <div className="hidden grid-cols-[minmax(0,1.6fr)_minmax(7rem,0.8fr)_minmax(7rem,1fr)_auto] gap-4 border-y border-slate-100 bg-slate-50 px-7 py-3 text-sm font-medium text-slate-600 @min-[40rem]:grid">
                   <span>Event</span><span>Event date</span><span>Status</span><span className="min-w-24 text-right">Action</span>
                 </div>
-                <ul className="divide-y divide-slate-100 border-y border-slate-100 @min-[40rem]:border-y-0">
+                <ul key={activeTab + currentPage} className="workspace-enter divide-y divide-slate-100 border-y border-slate-100 @min-[40rem]:border-y-0">
                   {visibleItems.map((item) => (
-                    <li key={item.id} className="grid grid-cols-1 @min-[40rem]:grid-cols-[minmax(0,1.6fr)_minmax(7rem,0.8fr)_minmax(7rem,1fr)_auto] items-center gap-3 px-5 py-4 transition-colors hover:bg-brand-selected sm:px-7 @min-[40rem]:gap-4">
+                    <li key={item.id} className="relative grid grid-cols-1 @min-[40rem]:grid-cols-[minmax(0,1.6fr)_minmax(7rem,0.8fr)_minmax(7rem,1fr)_auto] items-center gap-3 px-5 py-4 transition-colors hover:bg-brand-selected sm:px-7 @min-[40rem]:gap-4">
                       <div className="min-w-0">
-                        <Link href={item.href} className="block break-words rounded-sm text-base font-semibold text-slate-900 no-underline hover:no-underline focus:no-underline active:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">
+                        <Link onClick={() => markRead([entry(item)])} href={item.href} className="block break-words rounded-sm text-base font-semibold text-slate-900 no-underline after:absolute after:inset-0 hover:no-underline focus:no-underline active:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">
                           {item.title}
                         </Link>
                         <p className="mt-1 break-words text-sm text-slate-600">{item.person}{item.venue ? ` · ${item.venue}` : ""}</p>
@@ -265,7 +230,7 @@ export default function DeanDashboard({
                       </div>
                       <div><StatusPill status={item.status} /></div>
                       <div className="flex flex-wrap items-center gap-2 @min-[40rem]:justify-end">
-                        <Link href={item.href} aria-label={`${item.kind === "proposal" ? "Review" : "View"} ${item.title}`} className={actionClass}>
+                        <Link onClick={() => markRead([entry(item)])} href={item.href} aria-label={`${item.kind === "proposal" ? "Review" : "View"} ${item.title}`} className={actionClass}>
                           {item.kind === "proposal" ? "Review" : "View"} <ArrowRight size={16} aria-hidden="true" />
                         </Link>
                       </div>
@@ -274,7 +239,7 @@ export default function DeanDashboard({
                 </ul>
               </>
             ) : (
-              <div className="border-t border-brand-border">
+              <div key={activeTab} className="workspace-enter border-t border-brand-border">
                 <DashboardEmpty icon={Inbox}
                   title={firstLogin && activeTab === "new" ? "No requests yet" : emptyTitles[activeTab]}
                   action={firstLogin && activeTab === "new" ? <Link href="/dean/profile" className={dashboardTextLink}><UserRound size={16} aria-hidden="true" />Set up your profile</Link> : undefined}
@@ -308,7 +273,7 @@ export default function DeanDashboard({
                 <ul className="divide-y divide-brand-border">
                   {activities.slice(0, 4).map((activity) => (
                     <li key={activity.id}>
-                      <Link href={activity.href} className="flex gap-3 px-4 py-3 hover:bg-brand-canvas focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-brand-primary sm:px-5">
+                      <Link onClick={() => markRead([activity])} href={activity.href} className="flex gap-3 px-4 py-3 hover:bg-brand-canvas focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-brand-primary sm:px-5">
                         <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-selected text-brand-primary">{activity.status === "APPROVED_BY_DEAN" ? <CheckCircle2 size={18} /> : activity.status === "REJECTED" ? <CircleX size={18} /> : <FileText size={18} />}</span>
                         <span className="min-w-0">
                           <span className="block break-words text-sm font-semibold text-brand-primary">{activity.title}</span>
@@ -329,26 +294,6 @@ export default function DeanDashboard({
           </aside>
         </div>
       </div>
-
-      {showHelp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) closePanel(); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="dashboard-dialog-title" className="w-full max-w-lg rounded-3xl border border-slate-100 bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 id="dashboard-dialog-title" className="text-xl font-bold tracking-tight text-slate-900">Dashboard help</h2>
-                <p className="mt-1 text-sm text-slate-500">Quick guidance for your workspace.</p>
-              </div>
-              <button type="button" onClick={closePanel} aria-label="Close" className="rounded-lg p-1.5 text-[#1E2B58] hover:bg-slate-100"><X size={16} /></button>
-            </div>
-            <div className="mt-6 space-y-4 text-sm leading-relaxed text-slate-600">
-              <p>Use the status cards to switch between requests, reviews, VC approvals, approved events, and closed requests.</p>
-              <p>Use the top search bar to find requests by event name, venue, or faculty member.</p>
-              <ReportProblem className="block rounded-xl bg-brand-primary px-4 py-3 font-semibold text-white">Report a problem or complaint</ReportProblem>
-              <Link href="/dean/proposals" className="inline-flex items-center gap-1 font-semibold text-[#1E2B58] hover:underline">Open all requests <ArrowRight size={15} /></Link>
-            </div>
-          </section>
-        </div>
-      )}
     </>
   );
 }
@@ -365,18 +310,6 @@ function statusLabel(status: string) {
     REJECTED_BY_VC: "VC disapproved",
   };
   return labels[status] ?? status.replaceAll("_", " ").toLocaleLowerCase();
-}
-
-function activityLabel(status: string) {
-  const labels: Record<string, string> = {
-    SUBMITTED: "New request received",
-    UNDER_REVIEW: "Review started",
-    CHANGES_REQUESTED: "Changes requested",
-    APPROVED_BY_DEAN: "Dean approval recorded",
-    OFFICIALLY_APPROVED: "VC-signed letter received",
-    REJECTED: "Request closed",
-  };
-  return labels[status] ?? statusLabel(status);
 }
 
 function StatusPill({ status }: { status: string }) {

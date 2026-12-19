@@ -1,9 +1,9 @@
 'use client';
 
+import { AfterFive } from "@/components/after-five";
 import React from 'react';
-import Link from 'next/link';
+import Link, { useLinkStatus } from 'next/link';
 import { usePathname } from 'next/navigation';
-import RouteRefresh from '@/components/route-refresh';
 import FacultyWorkspaceSwitch from '@/components/faculty-workspace-switch';
 import { ProfileAvatar } from '@/components/profile-avatar';
 import ReportProblem from '@/components/report-problem';
@@ -15,8 +15,19 @@ import {
   LineChart, User, Plus, ChevronRight, ClipboardList
 } from 'lucide-react';
 
-export default function AppLayout({ children, facultyName, refreshIntervalMs }: { children: React.ReactNode; facultyName: string; refreshIntervalMs?: number }) {
+function PendingNavigation() {
+  const { pending } = useLinkStatus();
+  return pending ? <span role="status" className="ml-auto size-4 rounded-full border-2 border-brand-primary/25 border-t-brand-primary motion-safe:animate-spin"><span className="sr-only">Loading?</span></span> : null;
+}
+
+export default function AppLayout({ children, facultyName, facultyId }: { children: React.ReactNode; facultyName: string; facultyId: string }) {
   const pathname = usePathname();
+  const content = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    if (!window.location.hash) content.current?.scrollTo({ top: 0, behavior: 'instant' });
+  }, [pathname]);
+  // The printable letter has its own full-screen layout.
+  if (/^\/faculty\/events\/[^/]+\/letter$/.test(pathname)) return children;
   const initials = getFacultyInitials(facultyName);
   const isCoFaculty = pathname === '/faculty/co-faculty' || pathname.startsWith('/faculty/co-faculty/');
   const profileHref = isCoFaculty ? '/faculty/co-faculty/profile' : '/faculty/profile';
@@ -51,18 +62,14 @@ export default function AppLayout({ children, facultyName, refreshIntervalMs }: 
   ];
 
   const workspace = (
-    <div className="flex h-screen bg-[#F4F7F9] font-sans text-slate-900 overflow-hidden">
-      {pathname !== '/faculty/request' && <RouteRefresh intervalMs={refreshIntervalMs} />}
+    <div data-faculty-workspace className="flex h-dvh bg-brand-canvas font-sans text-slate-900 overflow-hidden">
       
       {/* === DESKTOP SIDEBAR === */}
-      <aside className="hidden lg:flex w-[260px] bg-white border-r border-slate-200 flex-col justify-between h-full flex-shrink-0">
+      <aside className="hidden lg:flex w-[260px] bg-white border-r border-slate-200 flex-col justify-between h-full overflow-y-auto flex-shrink-0">
         <div>
           <div className="h-16 flex items-center px-6 border-b border-slate-100">
             <div className="flex items-center gap-2 text-xl font-bold text-[#1A2234]">
-              <div className="w-6 h-6 bg-[#1A2234] rounded-md flex items-center justify-center">
-                <Calendar className="w-4 h-4 text-white" />
-              </div>
-              DayzMark
+              <AfterFive />
             </div>
           </div>
 
@@ -76,12 +83,12 @@ export default function AppLayout({ children, facultyName, refreshIntervalMs }: 
                   aria-current={active ? 'page' : undefined}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                     active 
-                      ? 'bg-[#EEF2F6] text-[#1A2234] font-semibold' 
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-[#1A2234]'
+                      ? 'bg-brand-selected text-brand-primary font-semibold'
+                      : 'text-text-secondary hover:bg-brand-border hover:text-brand-primary'
                   }`}
                 >
                   <item.icon className={`w-5 h-5 ${active ? 'text-[#1A2234]' : 'text-slate-400'}`} />
-                  {item.label}
+                  {item.label}<PendingNavigation />
                 </Link>
               );
             })}
@@ -93,11 +100,11 @@ export default function AppLayout({ children, facultyName, refreshIntervalMs }: 
             href={profileHref}
             aria-current={isProfile ? 'page' : undefined}
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-              isProfile ? 'bg-[#EEF2F6] text-[#1A2234] font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-[#1A2234]'
+              isProfile ? 'bg-brand-selected text-brand-primary font-semibold' : 'text-text-secondary hover:bg-brand-border hover:text-brand-primary'
             }`}
           >
             <User className={`w-5 h-5 ${isProfile ? 'text-[#1A2234]' : 'text-slate-400'}`} />
-            Profile
+            Profile<PendingNavigation />
           </Link>
           
           <div className="bg-[#F8FAFC] p-4 rounded-xl border border-slate-100">
@@ -109,7 +116,7 @@ export default function AppLayout({ children, facultyName, refreshIntervalMs }: 
           </div>
 
           <Link href={profileHref} className="flex items-center gap-3 pt-2">
-            <ProfileAvatar initials={initials} className="size-9 rounded-full bg-[#EEF2F6] text-[#1A2234] font-bold text-sm" />
+            <ProfileAvatar initials={initials} className="size-9 rounded-full bg-brand-selected text-brand-primary font-bold text-sm" />
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-[#1A2234]">{facultyName}</p>
               <p className="text-xs text-slate-500">{isCoFaculty ? 'Co-Faculty' : 'Faculty'}</p>
@@ -128,13 +135,13 @@ export default function AppLayout({ children, facultyName, refreshIntervalMs }: 
           searchPath={isCoFaculty ? '/faculty/co-faculty/assignments' : '/faculty/events'}
           searchLabel={isCoFaculty ? 'Search assignments' : 'Search my events'}
           showSearch={!isEventsPage && !isCommitteesPage}
-          showOnMobile={isDashboard || isCoFaculty}
+          showOnMobile
           notifications={<FacultyNotificationButton />}
           profileControl={<FacultyWorkspaceSwitch key={pathname} name={facultyName} initials={initials} coFaculty={isCoFaculty} profileHref={profileHref} />}
         />
 
         {/* Dynamic Page Content */}
-        <div className="flex-1 overflow-y-auto p-4 pb-24 lg:pb-8 lg:p-8 scroll-smooth">
+        <div ref={content} data-workspace-content className="flex-1 overflow-y-auto p-4 pb-24 lg:p-8">
           {children}
         </div>
 
@@ -167,5 +174,5 @@ export default function AppLayout({ children, facultyName, refreshIntervalMs }: 
       </main>
     </div>
   );
-  return <FacultyNotifications>{workspace}</FacultyNotifications>;
+  return <FacultyNotifications key={facultyId + (isCoFaculty ? ':co' : ':lead')} facultyId={facultyId} coFaculty={isCoFaculty}>{workspace}</FacultyNotifications>;
 }

@@ -57,7 +57,7 @@ export async function updateRequestLetter(proposalId: string, _previous: LetterA
     ? await supabase.rpc("prepare_request_letter", { ...args, p_body: draft.data.body, p_closing: draft.data.closing })
     : await supabase.rpc("update_request_letter", args);
   if (error) {
-    const message = error.code === "PGRST202" ? "This letter action requires the latest DayzMark database update."
+    const message = error.code === "PGRST202" ? "This letter action requires the latest After Five database update."
       : error.code === "P0001" ? "Your saved signature changed. Refresh the letter to review it before signing."
       : error.code === "42501" ? "Only the submitting faculty member can update this letter."
       : "The letter could not be updated. Refresh to check the latest signatures and approval stage.";

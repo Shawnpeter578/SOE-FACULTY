@@ -26,6 +26,6 @@ export type EventReportFile = {
 
 export function reportLoadMessage(code: string) {
   return ["PGRST202", "PGRST205", "42883", "42P01"].includes(code)
-    ? "Report submissions require the latest DayzMark database update."
+    ? "Report submissions require the latest After Five database update."
     : "Reports could not be loaded. Refresh and try again.";
 }

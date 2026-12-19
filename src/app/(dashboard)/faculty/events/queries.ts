@@ -11,13 +11,13 @@ export type FacultyRequest = {
   status: string;
   review_note: string | null;
   created_at: string;
-  event: { status: string } | null;
+  event: { id: string; status: string } | null;
 };
 
 export function facultyRequests(supabase: Awaited<ReturnType<typeof createClient>>, facultyId: string) {
   return supabase
     .from("event_proposals")
-    .select("id, title, venue, start_date, end_date, status, review_note, created_at, event:events(status)")
+    .select("id, title, venue, start_date, end_date, status, review_note, created_at, event:events(id,status)")
     .eq("created_by", facultyId);
 }
 

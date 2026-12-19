@@ -13,7 +13,7 @@ export async function loadCoordinatorAssignments(supabase: Awaited<ReturnType<ty
       .range(start, start + batchSize - 1);
     if (error) {
       const message = error.code === "PGRST202" || error.code === "42883"
-        ? "Co-Faculty assignments become available after the latest DayzMark database update."
+        ? "Co-Faculty assignments become available after the latest After Five database update."
         : "Assignments could not be loaded. Refresh to try again.";
       return { assignments: [], message };
     }

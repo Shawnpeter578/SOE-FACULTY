@@ -34,8 +34,6 @@ export async function saveFacultyProfile(_previous: ProfileActionState, formData
     return { success: false, message: "Could not save your profile. Please try again." };
   }
 
-  revalidatePath("/faculty/profile");
-  revalidatePath("/faculty/co-faculty/profile");
-  revalidatePath("/faculty/dashboard");
+  revalidatePath("/faculty", "layout");
   return { success: true, message: "Profile saved." };
 }

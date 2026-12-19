@@ -31,6 +31,98 @@ const { validateCommitteeAttachment, COMMITTEE_FILE_LIMIT } = loadSource("src/li
 const facultyId = "00000000-0000-4000-8000-000000000010";
 const proposalId = "00000000-0000-4000-8000-000000000020";
 
+test("My Events features the nearest confirmed future date independently of list sorting", () => {
+  const { schedule } = loadSource("src/app/(dashboard)/faculty/events/schedule.ts");
+  const event = (id, date, status) => ({
+    id, title: id, venue: "Innovation Hall", start_date: date, end_date: date,
+    status: "APPROVED_BY_DEAN", event: { status },
+  });
+  const rows = [
+    event("Current", "2026-12-19", "OFFICIALLY_APPROVED"),
+    event("Pending", "2026-12-20", "AWAITING_VC_DOCUMENT"),
+    event("Rejected", "2026-12-21", "REJECTED_BY_VC"),
+    event("First", "2026-12-22", "OFFICIALLY_APPROVED"),
+    event("Last", "2027-01-03", "OFFICIALLY_APPROVED"),
+    event("Old", "2026-12-17", "OFFICIALLY_APPROVED"),
+  ];
+  const { tabs, next } = schedule(rows, "2026-12-19", "INNOVATION", true);
+  assert.equal(next.id, "First");
+  assert.deepEqual(tabs.upcoming.map(row => row.id), ["Last", "First", "Pending", "Current"]);
+  assert.equal(tabs.approved.length, 3);
+  assert.equal(tabs.closed[0].id, "Rejected");
+  assert.equal(tabs.progress[0].id, "Pending");
+  assert.equal(tabs.past[0].id, "Old");
+  assert.equal(schedule(rows, "2026-12-19", "pending", false).next, undefined);
+  assert.equal(schedule([], "2026-12-19", "", false).tabs.upcoming.length, 0);
+});
+
+test("My Events groups dates across a Monday week boundary and a new year", () => {
+  const { dateGroup } = loadSource("src/app/(dashboard)/faculty/events/schedule.ts");
+  assert.equal(dateGroup("2026-12-20", "2026-12-19"), "This week");
+  assert.equal(dateGroup("2026-12-21", "2026-12-19"), "Later this month");
+  assert.equal(dateGroup("2027-01-09", "2026-12-19"), "January 2027");
+  assert.equal(dateGroup("2027-01-01", "2026-12-31"), "This week");
+});
+
+test("faculty tracking distinguishes the two rejection stages and preserves the reason", () => {
+  const { eventProgress } = loadSource("src/app/(dashboard)/faculty/dashboard/tracking.ts");
+  for (const [status, step] of [["REJECTED", 1], ["REJECTED_BY_VC", 2]]) {
+    const result = eventProgress({ status, note: "Venue unavailable" }, "2026-12-19");
+    assert.equal(result.step, step);
+    assert.equal(result.stopped, true);
+    assert.match(result.message, /Venue unavailable/);
+  }
+});
+
+test("faculty tracking requires an ended event and a sent report for completion", () => {
+  const { eventProgress } = loadSource("src/app/(dashboard)/faculty/dashboard/tracking.ts");
+  const event = { status: "OFFICIALLY_APPROVED", startDate: "2026-12-23", endDate: "2026-12-29" };
+  assert.equal(eventProgress({ status: "SUBMITTED" }, "2026-12-19").step, 1);
+  assert.equal(eventProgress({ status: "AWAITING_VC_DOCUMENT" }, "2026-12-19").step, 2);
+  assert.equal(eventProgress(event, "2026-12-19").step, 3);
+  assert.equal(eventProgress(event, "2026-12-23").step, 4);
+  assert.equal(eventProgress({ ...event, reportSent: true }, "2026-12-29").step, 4);
+  assert.equal(eventProgress(event, "2026-12-30").step, 5);
+  assert.ok(!eventProgress({ ...event, reportSent: false }, "2026-12-30").complete);
+  assert.equal(eventProgress({ ...event, reportSent: true }, "2026-12-30").complete, true);
+});
+
+test("After Five invitation opens the assigned committee directly or after Faculty sign-in", async () => {
+  let signedIn = false;
+  const profileQuery = {
+    select: () => profileQuery, eq: () => profileQuery, maybeSingle: async () => ({ data: { role: "FACULTY" } }),
+  };
+  const mocks = {
+    "@/lib/supabase/server": { createClient: async () => ({
+      auth: {
+        getClaims: async () => ({ data: signedIn ? { claims: { sub: facultyId } } : null }),
+        signInWithPassword: async () => { signedIn = true; return {}; },
+      },
+      from: () => profileQuery,
+    }) },
+    "@/lib/auth/guard": { isTemporaryDeanPreviewEnabled: () => false },
+    "next/cache": { revalidatePath() {} },
+    "next/navigation": { redirect: (url) => { throw new Error(url); } },
+  };
+  const { GET } = loadSource("src/app/committee-reminders/[committeeId]/route.ts", mocks);
+  const { login } = loadSource("src/app/(auth)/login/actions.ts", mocks);
+  const visit = (committeeId) => GET(null, { params: Promise.resolve({ committeeId }) });
+  const path = `/faculty/co-faculty/committees/${proposalId}`;
+  assert.equal((await visit("bad-id")).status, 404);
+  const response = await visit(proposalId);
+  assert.equal(response.status, 307);
+  assert.equal(response.headers.get("location"), `/login?next=${encodeURIComponent(path)}`);
+  const form = new FormData();
+  form.set("role", "Faculty");
+  form.set("email", "coordinator@example.test");
+  form.set("password", "test");
+  form.set("next", new URL(response.headers.get("location"), "https://example.test").searchParams.get("next"));
+  await assert.rejects(login({}, form), { message: path + "#committee-composer" });
+  assert.equal((await visit(proposalId)).headers.get("location"), path + "#committee-composer");
+  form.set("next", "https://example.test/elsewhere");
+  await assert.rejects(login({}, form), { message: "/faculty/dashboard" });
+});
+
 test("committee uploads accept common documents even when the browser omits the MIME type", async () => {
   assert.deepEqual(await validateCommitteeAttachment(new File(["item,count\nMeals,40"], "menu.CSV")), {
     extension: "csv", contentType: "text/csv",
@@ -43,21 +135,51 @@ test("committee uploads accept common documents even when the browser omits the 
   assert.equal(await validateCommitteeAttachment(new File([new Uint8Array(COMMITTEE_FILE_LIMIT + 1)], "large.txt")), null);
 });
 
-test("the approving dean gets a recent activity link for the confirmed signed letter", async () => {
+test("dean notification reads survive navigation, stay account-specific and allow newer requests", (t) => {
+  const previous = globalThis.window;
+  globalThis.window = new EventTarget();
+  t.after(() => {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  });
+  const { useReadActivity: readSnapshot } = loadSource("src/components/notification-state.ts", {
+    react: { useSyncExternalStore: (_, read) => read() },
+  });
+  const item = { id: proposalId, at: "2026-11-19T12:00:00Z" };
+  const second = { id: "report:1", at: "2026-11-19T13:00:00Z" };
+  const read = () => readSnapshot("first");
+  assert.equal(read().isUnread(item), true);
+  read().markRead([item]);
+  assert.equal(read().isUnread(item), false);
+  assert.equal(read().isUnread(second), true);
+  assert.equal(readSnapshot("second").isUnread(item), true);
+  readSnapshot("first", "faculty").markRead([item]);
+  assert.equal(readSnapshot("first", "faculty").isUnread(item), false);
+  assert.equal(readSnapshot("first", "co-faculty").isUnread(item), true);
+  read().markRead([item, second], true);
+  assert.equal(read().isUnread(second), false);
+  assert.equal(read().isUnread({ ...item, at: "2026-11-19T14:00:00Z" }), true);
+});
+
+test("the approving dean gets recent activity links for signed letters, reports and VC rejections", async () => {
   const deanId = "00000000-0000-4000-8000-000000000012";
   const filters = [];
   const eventId = "00000000-0000-4000-8000-000000000030";
   const { getDeanRecentActivity } = loadSource("src/app/(dashboard)/dean/recent-activity.ts", {
     "server-only": {},
     react: { cache: (read) => read },
-    "./account": { getDeanAccount: async () => ({ id: deanId }) },
+    "./account": { getDeanProfile: async () => ({ id: deanId }) },
     "@/lib/supabase/server": { createClient: async () => ({
       from(table) {
         const query = {
           select: () => query, order: () => query, limit: () => query, neq: () => query,
           eq: (...args) => { filters.push([table, ...args]); return query; },
           not: (...args) => { filters.push([table, ...args]); return query; },
-          overrideTypes: async () => ({ data: table === "events"
+          overrideTypes: async () => ({ data: table === "event_report_submissions"
+            ? [{ id: "report", event_title: "Expo", submitted_at: "2026-11-19T11:00:00Z" }]
+            : filters.at(-1)?.[1] === "vc_decided_at"
+            ? [{ id: "closed", proposal_id: "proposal", title: "Conference", vc_decided_at: "2026-11-19T10:00:00Z" }]
+            : table === "events"
             ? [{ id: eventId, proposal_id: proposalId, title: "Workshop", vc_document_uploaded_at: "2026-11-20T10:00:00Z" }]
             : [{ id: proposalId, title: "Workshop", status: "APPROVED_BY_DEAN", updated_at: "2026-11-19T09:00:00Z" }] }),
         };
@@ -69,8 +191,13 @@ test("the approving dean gets a recent activity link for the confirmed signed le
   assert.deepEqual(filters, [
     ["events", "status", "OFFICIALLY_APPROVED"], ["events", "proposal.reviewed_by", deanId],
     ["events", "vc_approval_document_path", "is", null], ["events", "vc_document_uploaded_at", "is", null],
+    ["event_report_submissions", "dean_id", deanId],
+    ["events", "status", "REJECTED_BY_VC"], ["events", "proposal.reviewed_by", deanId],
+    ["events", "vc_decided_at", "is", null],
   ]);
-  assert.equal(activity.length, 2);
+  assert.equal(activity.length, 4);
+  assert.equal(activity[1].href, "/dean/reports/report");
+  assert.equal(activity[2].href, "/dean/proposals/proposal");
   assert.equal(activity[0].href, `/dean/proposals/${proposalId}#vc-signed-letter`);
   assert.equal(activity[0].status, "OFFICIALLY_APPROVED");
 });
@@ -112,6 +239,20 @@ test("the Dean signed-letter endpoint uses a private download for the final uplo
   assert.deepEqual(downloads, [["event-documents", path, 300, { download: "VC approval.png" }]]);
 });
 
+test("co-faculty activity only links to other members' updates inside assigned committees", () => {
+  const { coFacultyItems } = loadSource("src/app/(dashboard)/faculty/notifications/notification-items.ts");
+  const teams = [{ id: "team", name: "Stage", event_title: "Workshop" }];
+  const message = { id: "chat", committee_id: "team", submitted_by: "lead", submitted_by_name: "Lead",
+    details: "Check the plan", created_at: "2026-12-18T12:00:00Z", file_name: null };
+  const updates = [message, { ...message, id: "file", file_name: "plan.pdf" },
+    { ...message, submitted_by: facultyId }, { ...message, committee_id: "other" }];
+  const feed = coFacultyItems(facultyId, teams, updates);
+  assert.deepEqual(feed.map((item) => item.href), ["/faculty/co-faculty/committees/team", "/faculty/co-faculty/committees/team?view=files"]);
+  assert.equal(feed[0].note, "Check the plan");
+  assert.equal(feed[1].note, "plan.pdf");
+  assert.deepEqual(coFacultyItems(facultyId, [], updates), []);
+});
+
 test("faculty notifications combine owned approval updates and load the full history", async () => {
   const notificationDirectory = "src/app/(dashboard)/faculty/notifications";
   const mapper = loadSource(`${notificationDirectory}/notification-items.ts`);
@@ -141,6 +282,7 @@ test("faculty notifications combine owned approval updates and load the full his
       const query = {
         select(value) { columns = value; return query; },
         eq(column, value) { ownerFilters.push([column, value]); return query; },
+        limit() { return { data: [{ id: proposalId, updated_at: reviews[0].created_at }] }; },
         order() { return query; },
         not() { return query; },
         range(start, end) { from = start; to = end; return query; },

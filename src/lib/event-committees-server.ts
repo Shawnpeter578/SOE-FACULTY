@@ -32,6 +32,6 @@ export function loadCommitteeUpdates(supabase: Supabase, committeeId: string, pa
 
 export function committeeLoadError(code: string) {
   return ["PGRST202", "PGRST204", "PGRST205", "42883", "42P01", "42703"].includes(code)
-    ? "Committees will be available after the latest DayzMark database update."
+    ? "Committees will be available after the latest After Five database update."
     : "Committees could not be loaded. Refresh to try again.";
 }

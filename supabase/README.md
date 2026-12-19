@@ -1,6 +1,6 @@
 # Event request setup
 
-For an existing DayzMark database with the first four migrations applied, run
+For an existing After Five database with the first four migrations applied, run
 `migrations/202611190001_complete_event_requests.sql` in that project's Supabase
 SQL Editor. It adds the request fields, creates private attachment storage, and
 allows the dean to read the names of faculty who submit requests. The migration

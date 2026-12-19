@@ -57,14 +57,14 @@ export default function ReportProblem({ children, className }: { children: React
 
   return <>
     <button type="button" className={className} onClick={() => dialog.current?.showModal()}>{children}</button>
-    <dialog ref={dialog} aria-label="DayzMark help center"
+    <dialog ref={dialog} aria-label="After Five help center"
       onCancel={(event) => { if (busy) event.preventDefault(); }}
       onClose={() => { setReceipt(""); setError(""); setFiles([]); requestId.current = ""; }}
       className="m-auto max-h-[90dvh] w-[min(32rem,calc(100%-2rem))] rounded-2xl bg-white p-6 text-left text-brand-primary shadow-xl backdrop:bg-slate-950/40">
       {receipt ? <div role="status" className="space-y-4 text-center">
         <CheckCircle2 className="mx-auto text-emerald-700" size={38} />
         <h2 className="text-xl font-bold">Report submitted</h2>
-        <p className="text-sm text-text-secondary">The DayzMark team received your report. Your reference is <strong>#{receipt}</strong>.</p>
+        <p className="text-sm text-text-secondary">The After Five team received your report. Your reference is <strong>#{receipt}</strong>.</p>
         <button type="button" className={primary} onClick={() => dialog.current?.close()}>Done</button>
       </div> : <form onSubmit={(event) => {
         event.preventDefault();
@@ -100,7 +100,7 @@ export default function ReportProblem({ children, className }: { children: React
             setError("");
           }} />)}
         </fieldset>
-        <p className="text-xs font-normal leading-relaxed text-text-secondary">Your name, account email, role and current page will go to the DayzMark support team. Leave out passwords and sign-in codes.</p>
+        <p className="text-xs font-normal leading-relaxed text-text-secondary">Your name, account email, role and current page will go to the After Five support team. Leave out passwords and sign-in codes.</p>
         {error && <p role="alert" className="text-red-700">{error}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" disabled={busy} onClick={() => dialog.current?.close()} className="rounded-xl border border-brand-border px-4 hover:bg-brand-selected">Cancel</button>

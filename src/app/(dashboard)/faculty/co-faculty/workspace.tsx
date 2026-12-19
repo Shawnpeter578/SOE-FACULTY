@@ -1,11 +1,10 @@
+"use client";
+
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { CalendarDays, ClipboardList, MapPin, UsersRound } from "lucide-react";
-import { requireRole } from "@/lib/auth/guard";
 import { formatEventDateRange } from "@/lib/event-approval";
 import { coordinatorProgress, progressLabels, type CoordinatorAssignment, type CoordinatorProgress } from "@/lib/event-coordinators";
-import { loadCoordinatorAssignments } from "@/lib/event-coordinators-server";
-import { createClient } from "@/lib/supabase/server";
-import AppLayout from "../components/AppLayout";
 import { facultyPageClass } from "../components/workspace-styles";
 import CoordinatorProgressForm from "./progress-form";
 
@@ -16,17 +15,22 @@ const badgeStyle: Record<CoordinatorProgress, string> = {
   DONE: "bg-success-bg text-emerald-800",
 };
 
-type Filters = Record<string, string | string[] | undefined>;
 const statusOptions = ["open", ...coordinatorProgress] as const;
 const statusLabels = { open: "Open assignments", ...progressLabels };
 
-export default async function CoFacultyWorkspace({ searchParams }: { searchParams: Promise<Filters> }) {
-  const profile = await requireRole(["FACULTY"]);
-  const supabase = await createClient();
-  const [loaded, filters] = await Promise.all([loadCoordinatorAssignments(supabase), searchParams]);
-  const { assignments, message } = loaded;
-  const query = typeof filters.q === "string" ? filters.q.trim().slice(0, 120) : "";
-  const status = statusOptions.find((progress) => progress === filters.status);
+export default function CoFacultyWorkspace({ assignments, message }: { assignments: CoordinatorAssignment[]; message: string | null }) {
+  const filters = useSearchParams();
+  const query = filters.get("q")?.trim().slice(0, 120) ?? "";
+  const status = statusOptions.find((progress) => progress === filters.get("status"));
+  function filter(url: string) {
+    return {
+      href: url, prefetch: false as const,
+      onNavigate(event: { preventDefault(): void }) {
+        event.preventDefault();
+        if (url !== window.location.pathname + window.location.search) window.history.pushState(null, "", url);
+      },
+    };
+  }
   const matching = assignments.filter((assignment) => (!status || (status === "open" ? assignment.progress !== "DONE" : assignment.progress === status)) && (!query ||
     [assignment.title, assignment.venue, assignment.owner_name, assignment.responsibilities].some((value) => value.toLowerCase().includes(query.toLowerCase()))));
   function filterHref(progress?: (typeof statusOptions)[number]) {
@@ -37,41 +41,39 @@ export default async function CoFacultyWorkspace({ searchParams }: { searchParam
   }
 
   return (
-    <AppLayout facultyName={profile.full_name}>
-      <div className={facultyPageClass}>
-        <header className="flex flex-wrap items-start justify-between gap-4 rounded-3xl border border-brand-border bg-white p-5 sm:p-7">
-          <div className="flex min-w-0 items-start gap-3.5">
-            <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-selected text-brand-primary"><UsersRound size={23} aria-hidden="true" /></span>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-brand-primary sm:text-3xl">My assignments</h1>
-              <p className="mt-1 text-sm text-text-secondary">Review your responsibilities and update progress for each event.</p>
-            </div>
+    <div className={facultyPageClass}>
+      <header className="flex flex-wrap items-start justify-between gap-4 rounded-3xl border border-brand-border bg-white p-5 sm:p-7">
+        <div className="flex min-w-0 items-start gap-3.5">
+          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-selected text-brand-primary"><UsersRound size={23} aria-hidden="true" /></span>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-brand-primary sm:text-3xl">My assignments</h1>
+            <p className="mt-1 text-sm text-text-secondary">Review your responsibilities and update progress for each event.</p>
           </div>
-        </header>
+        </div>
+      </header>
 
-        {message ? <p role="status" className="rounded-2xl border border-brand-border bg-white p-5 text-sm text-text-secondary">{message}</p> : <>
-          <section aria-labelledby="assignments-title" className="min-w-0 space-y-3">
-            <h2 id="assignments-title" className="sr-only">Assignment list</h2>
-            <nav aria-label="Filter assignments by progress" className="flex flex-wrap gap-2">
-              {[undefined, ...statusOptions].map((option) => <Link key={option ?? "all"} href={filterHref(option)} aria-current={status === option ? "true" : undefined} className={`rounded-full border border-brand-border px-3.5 py-2 text-sm font-semibold text-brand-primary hover:bg-brand-border ${status === option ? "bg-brand-selected" : "bg-white"}`}>{option ? statusLabels[option] : "All assignments"}</Link>)}
-            </nav>
-            {query && <p className="text-sm text-text-secondary">Results for “{query}” <Link href={status ? `${assignmentsHref}?status=${status}` : assignmentsHref} className="ml-2 font-semibold text-brand-primary underline">Clear search</Link></p>}
-            {matching.length ? <ul className="grid min-w-0 gap-4 xl:grid-cols-2">{matching.map((assignment) => <AssignmentCard key={assignment.id} assignment={assignment} />)}</ul>
-              : <div className="rounded-2xl border border-brand-border bg-white px-5 py-9 text-center">
-                <span className="mx-auto grid size-11 place-items-center rounded-xl bg-brand-selected text-brand-primary"><ClipboardList size={21} aria-hidden="true" /></span>
-                <p className="mt-3 font-bold text-brand-primary">{query || status ? "No matching assignments" : "No assignments yet"}</p>
-                <p className="mt-1 text-sm text-text-secondary">{query || status ? "Try a different search or progress filter." : "Events appear here when an event owner assigns you as a co-coordinator."}</p>
-              </div>}
-          </section>
-        </>}
-      </div>
-    </AppLayout>
+      {message ? <p role="status" className="rounded-2xl border border-brand-border bg-white p-5 text-sm text-text-secondary">{message}</p> : <>
+        <section aria-labelledby="assignments-title" className="min-w-0 space-y-3">
+          <h2 id="assignments-title" className="sr-only">Assignment list</h2>
+          <nav aria-label="Filter assignments by progress" className="flex flex-wrap gap-2">
+            {[undefined, ...statusOptions].map((option) => <Link key={option ?? "all"} {...filter(filterHref(option))} aria-current={status === option ? "true" : undefined} className={`rounded-full border border-brand-border px-3.5 py-2 text-sm font-semibold text-brand-primary hover:bg-brand-border ${status === option ? "bg-brand-selected" : "bg-white"}`}>{option ? statusLabels[option] : "All assignments"}</Link>)}
+          </nav>
+          {query && <p className="text-sm text-text-secondary">Results for “{query}” <Link {...filter(status ? `${assignmentsHref}?status=${status}` : assignmentsHref)} className="ml-2 font-semibold text-brand-primary underline">Clear search</Link></p>}
+          {matching.length ? <ul key={filterHref(status)} className="workspace-enter grid min-w-0 gap-4 xl:grid-cols-2">{matching.map((assignment) => <AssignmentCard key={assignment.id} assignment={assignment} />)}</ul>
+            : <div className="rounded-2xl border border-brand-border bg-white px-5 py-9 text-center">
+              <span className="mx-auto grid size-11 place-items-center rounded-xl bg-brand-selected text-brand-primary"><ClipboardList size={21} aria-hidden="true" /></span>
+              <p className="mt-3 font-bold text-brand-primary">{query || status ? "No matching assignments" : "No assignments yet"}</p>
+              <p className="mt-1 text-sm text-text-secondary">{query || status ? "Try a different search or progress filter." : "Events appear here when an event owner assigns you as a co-coordinator."}</p>
+            </div>}
+        </section>
+      </>}
+    </div>
   );
 }
 
 function AssignmentCard({ assignment }: { assignment: CoordinatorAssignment }) {
   return (
-    <li className="flex min-w-0 flex-col gap-4 rounded-2xl border border-brand-border bg-white p-5">
+    <li id={`assignment-${assignment.id}`} className="scroll-mt-4 flex min-w-0 flex-col gap-4 rounded-2xl border border-brand-border bg-white p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="break-words font-bold text-brand-primary">{assignment.title}</h3>

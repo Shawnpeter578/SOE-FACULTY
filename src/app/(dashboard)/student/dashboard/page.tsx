@@ -1,4 +1,5 @@
-import { CalendarDays, Megaphone, Search } from "lucide-react";
+import { AfterFive } from "@/components/after-five";
+import { Megaphone, Search } from "lucide-react";
 import { requireRole } from "@/lib/auth/guard";
 
 export default async function StudentDashboardPage() {
@@ -9,11 +10,8 @@ export default async function StudentDashboardPage() {
     <main className="min-h-screen bg-[#F4F6FB] px-5 py-8 text-[#26334F] sm:px-8 lg:px-12">
       <div className="mx-auto max-w-5xl">
         <header className="flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#1B2D68] text-white">
-            <CalendarDays size={22} />
-          </span>
           <div>
-            <p className="text-lg font-bold text-[#202B45]">DayzMark</p>
+            <AfterFive />
             <p className="text-sm text-[#7B879E]">Student workspace</p>
           </div>
         </header>

@@ -65,7 +65,7 @@ export async function renderRequestLetterPdf(letter: RequestLetter, url: string)
   const signatures = [
     { label: letter.usesLegacyLetterFormat ? "Faculty e-sign" : "Faculty endorsement", name: letter.faculty, signedAt: letter.facultySignedAt, date: letter.facultySignedAt, fallback: "Signature unavailable", mark: letter.facultySignature },
     { label: letter.deanSignedAt ? "Dean e-sign" : "Dean approval", name: letter.dean, signedAt: letter.deanSignedAt,
-      date: letter.deanSignedAt ?? letter.deanApprovedAt, fallback: "Approved in DayzMark", mark: letter.deanApprovalSignature },
+      date: letter.deanSignedAt ?? letter.deanApprovedAt, fallback: "Approved in After Five", mark: letter.deanApprovalSignature },
   ];
   const marksHeight = Math.max(...signatures.map(({ mark }) => mark?.kind === "typed"
     ? document.font("Italic").fontSize(13).heightOfString(mark.value, { width: columnWidth })

@@ -13,10 +13,17 @@ const database = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.
 });
 const appUrl = dryRun ? null : new URL(process.env.EVENTDESK_APP_URL);
 if (appUrl && (appUrl.protocol !== "https:" || appUrl.username || appUrl.password)) {
-  throw new Error("EVENTDESK_APP_URL must be the HTTPS address of DayzMark.");
+  throw new Error("EVENTDESK_APP_URL must be the HTTPS address of After Five.");
 }
 
-await processBatch("due_committee_assignment_emails", "committee assignment emails", sendAssignment);
+// Leave assignments to Supabase Cron once Brevo is configured.
+const { data: brevoReady, error: configError } = await database.rpc("committee_brevo_ready");
+if (configError) {
+  console.error(`Could not check assignment email configuration (${configError.code}).`);
+  process.exitCode = 1;
+} else if (!brevoReady || dryRun) {
+  await processBatch("due_committee_assignment_emails", "committee assignment emails", sendAssignment);
+}
 await processBatch("due_committee_upload_reminders", "committee upload reminders", sendReminder);
 
 async function processBatch(rpc, label, send) {
@@ -59,11 +66,11 @@ async function sendAssignment({ id }) {
     `Open your committee: ${link}`,
     "Sign in with the faculty account linked to this email if prompted.",
     "",
-    "DayzMark",
+    "After Five",
   ].join("\n");
 
   try {
-    await sendEmail(email, "You’ve been added to a DayzMark committee", text, `committee-assignment/${id}`);
+    await sendEmail(email, "You’ve been added to an After Five committee", text, `committee-assignment/${id}`);
   } catch (sendError) {
     const { error } = await database.from("committee_assignment_emails")
       .update({ next_attempt_at: new Date(Date.now() + 30 * 60000).toISOString() })
@@ -86,8 +93,8 @@ async function sendReminder(reminder) {
 
   const { email, coordinator_name, event_title, committee_name, end_date } = current;
   const link = new URL(`/committee-reminders/${committee_id}`, appUrl);
-  const text = `Hi ${coordinator_name},\n\nThree days have passed since ${event_title} ended on ${end_date}. Your file for the ${committee_name} committee is still pending. Please upload it in DayzMark so your event lead can access it.\n\nOpen your committee: ${link}\n\nSign in with your faculty account if prompted.\n\nDayzMark`;
-  await sendEmail(email, "DayzMark reminder to upload your committee file", text, `committee-upload/${committee_id}/${coordinator_id}`);
+  const text = `Hi ${coordinator_name},\n\nThree days have passed since ${event_title} ended on ${end_date}. Your file for the ${committee_name} committee is still pending. Please upload it in After Five so your event lead can access it.\n\nOpen your committee: ${link}\n\nSign in with your faculty account if prompted.\n\nAfter Five`;
+  await sendEmail(email, "After Five reminder to upload your committee file", text, `committee-upload/${committee_id}/${coordinator_id}`);
 
   const { error } = await database.from("committee_upload_reminders")
     .upsert({ committee_id, coordinator_id }, { onConflict: "committee_id,coordinator_id", ignoreDuplicates: true });

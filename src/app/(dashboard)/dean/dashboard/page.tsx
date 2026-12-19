@@ -1,24 +1,33 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import { getDeanAccount } from "../account";
+import { getDeanAccount, getDeanProfile } from "../account";
 import { getDeanRecentActivity } from "../recent-activity";
 import DeanDashboard, { type DashboardItem } from "./dashboard-client";
 
+type QueueRow = Pick<DashboardItem, "id" | "title" | "venue" | "status"> & {
+  start_date: string;
+  author: { full_name: string } | null;
+};
+
 export default async function DeanDashboardPage({ searchParams }: PageProps<"/dean/dashboard">) {
-  const dean = await getDeanAccount();
+  await getDeanProfile();
   if ((await searchParams).panel === "reports") redirect("/dean/reports");
   const supabase = await createClient();
 
-  const [proposalResult, eventResult, activities] = await Promise.all([
+  const [proposalResult, eventResult, activities, dean] = await Promise.all([
     supabase
       .from("event_proposals")
-      .select("id, title, venue, start_date, end_date, status, created_at, updated_at, created_by, reviewed_by, review_note")
-      .order("updated_at", { ascending: false }),
+      .select("id, title, venue, start_date, status, updated_at, author:profiles!event_proposals_created_by_fkey(full_name)")
+      .neq("status", "DRAFT")
+      .order("updated_at", { ascending: false }).order("id")
+      .overrideTypes<(QueueRow & { updated_at: string })[], { merge: false }>(),
     supabase
       .from("events")
-      .select("id, proposal_id, title, venue, start_date, end_date, status, created_at, created_by")
-      .order("start_date", { ascending: true }),
+      .select("id, proposal_id, title, venue, start_date, status, created_at, author:profiles!events_created_by_fkey(full_name)")
+      .order("start_date", { ascending: true }).order("id")
+      .overrideTypes<(QueueRow & { proposal_id: string; created_at: string })[], { merge: false }>(),
     getDeanRecentActivity(),
+    getDeanAccount(),
   ]);
 
   if (proposalResult.error || eventResult.error) {
@@ -27,20 +36,6 @@ export default async function DeanDashboardPage({ searchParams }: PageProps<"/de
 
   const proposals = proposalResult.data ?? [];
   const events = eventResult.data ?? [];
-  const profileIds = [...new Set([
-    ...proposals.map((proposal) => proposal.created_by),
-    ...events.map((event) => event.created_by),
-  ])];
-
-  const { data: profiles, error: profilesError } = profileIds.length
-    ? await supabase.from("profiles").select("id, full_name").in("id", profileIds)
-    : { data: [], error: null };
-
-  if (profilesError) {
-    throw new Error("Unable to load dashboard profiles.");
-  }
-
-  const names = new Map((profiles ?? []).map((profile) => [profile.id, profile.full_name]));
   const proposalRows: DashboardItem[] = proposals.map((proposal) => ({
     id: proposal.id,
     title: proposal.title,
@@ -49,9 +44,8 @@ export default async function DeanDashboardPage({ searchParams }: PageProps<"/de
     status: proposal.status,
     kind: "proposal",
     href: `/dean/proposals/${proposal.id}`,
-    person: names.get(proposal.created_by) ?? "Faculty member",
+    person: proposal.author?.full_name ?? "Faculty member",
     updatedAt: proposal.updated_at,
-    reviewNote: proposal.review_note,
   }));
   const eventRows: DashboardItem[] = events.map((event) => ({
     id: event.id,
@@ -61,9 +55,8 @@ export default async function DeanDashboardPage({ searchParams }: PageProps<"/de
     status: event.status,
     kind: "event",
     href: `/dean/proposals/${event.proposal_id}`,
-    person: names.get(event.created_by) ?? "Faculty member",
+    person: event.author?.full_name ?? "Faculty member",
     updatedAt: event.created_at,
-    reviewNote: null,
   }));
 
   return (

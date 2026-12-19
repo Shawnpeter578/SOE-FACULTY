@@ -1,10 +1,11 @@
 
 "use client";
 
+import { AfterFive } from "@/components/after-five";
 import { Suspense, useActionState, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { login, type LoginState } from "./actions";
-import { Calendar, Check, Eye, EyeOff, X } from "lucide-react";
+import { Check, Eye, EyeOff, X } from "lucide-react";
 
 function LoginDestination() {
   const next = useSearchParams().get("next");
@@ -40,7 +41,7 @@ export default function LoginPage() {
       </button>
 
       {/* LEFT PANEL */}
-      <div className="relative w-full md:w-1/2 bg-[#182855] flex flex-col pt-10 pb-20 px-6 md:px-16 md:py-14 md:min-h-screen shrink-0 overflow-hidden transition-all duration-500">
+      <div className="relative w-full md:w-1/2 bg-[#153055] flex flex-col pt-10 pb-20 px-6 md:px-16 md:py-14 md:min-h-screen shrink-0 overflow-hidden transition-all duration-500">
 
         {/* Decorative Circles */}
         <div className="hidden md:block absolute bottom-0 right-0 pointer-events-none h-full w-full overflow-hidden opacity-80">
@@ -54,13 +55,7 @@ export default function LoginPage() {
 
           {/* Logo */}
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 border border-white/20 rounded-[12px] flex items-center justify-center bg-white/5 shrink-0 transition-transform duration-300 hover:scale-105">
-              <Calendar size={24} className="text-white" />
-            </div>
-
-            <span className="font-bold text-2xl tracking-tight text-white">
-              DayzMark
-            </span>
+            <AfterFive dark />
           </div>
 
           {/* Mobile Header */}
@@ -128,7 +123,7 @@ export default function LoginPage() {
                   onClick={() => setActiveRole(role)}
                   className={`flex-1 rounded-[10px] py-3 text-[15px] transition-all duration-300 ease-out active:scale-[0.98] ${
                     activeRole === role
-                      ? "bg-[#182855] text-white font-semibold shadow-md"
+                      ? "bg-[#153055] text-white font-semibold shadow-md"
                       : "text-slate-500 hover:text-slate-800 font-medium bg-transparent hover:bg-slate-200/50"
                   }`}
                 >
@@ -157,7 +152,7 @@ export default function LoginPage() {
                 required
                 autoComplete="username"
                 placeholder="Enter college email"
-                className="w-full border border-gray-200 rounded-[12px] px-4 py-3.5 min-h-[52px] text-base text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#182855] focus:ring-4 focus:ring-[#182855]/10 transition-all duration-300 ease-out bg-white"
+                className="w-full border border-gray-200 rounded-[12px] px-4 py-3.5 min-h-[52px] text-base text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#153055] focus:ring-4 focus:ring-[#153055]/10 transition-all duration-300 ease-out bg-white"
               />
             </div>
 
@@ -178,7 +173,7 @@ export default function LoginPage() {
                   required
                   autoComplete="current-password"
                   placeholder="Enter your password"
-                  className="w-full border border-gray-200 rounded-[12px] px-4 py-3.5 min-h-[52px] text-base text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#182855] focus:ring-4 focus:ring-[#182855]/10 transition-all duration-300 ease-out bg-white pr-12"
+                  className="w-full border border-gray-200 rounded-[12px] px-4 py-3.5 min-h-[52px] text-base text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#153055] focus:ring-4 focus:ring-[#153055]/10 transition-all duration-300 ease-out bg-white pr-12"
                 />
 
                 <button
@@ -210,7 +205,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isPending}
-              className="w-full mt-4 bg-[#182855] hover:bg-[#132045] disabled:bg-slate-400 disabled:cursor-not-allowed text-white py-4 min-h-[52px] rounded-[12px] text-base font-semibold transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-[0.98] flex justify-center items-center gap-2"
+              className="w-full mt-4 bg-[#153055] hover:bg-[#132045] disabled:bg-slate-400 disabled:cursor-not-allowed text-white py-4 min-h-[52px] rounded-[12px] text-base font-semibold transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-[0.98] flex justify-center items-center gap-2"
             >
               {isPending ? (
                 <span className="flex items-center gap-2">

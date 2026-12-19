@@ -1,20 +1,20 @@
-import EventRequestsList, { type EventListRequest } from "@/components/event-requests-list";
+import type { EventListRequest } from "@/components/event-requests-list";
+import FilteredRequests from "@/components/filtered-requests";
 import { createClient } from "@/lib/supabase/server";
-import { getDeanAccount } from "../account";
+import { getDeanProfile } from "../account";
 
-type DeanRequestRow = Omit<EventListRequest, "submittedBy"> & { created_by: string };
+type DeanRequestRow = Omit<EventListRequest, "submittedBy"> & { author: { full_name: string } | null };
 
-export default async function DeanProposalsPage({ searchParams }: PageProps<"/dean/proposals">) {
-  await getDeanAccount();
+export default async function DeanProposalsPage() {
+  await getDeanProfile();
   const supabase = await createClient();
-  const filters = await searchParams;
   const rows: DeanRequestRow[] = [];
   const batchSize = 250;
   let lastId: string | undefined;
 
   while (true) {
     const query = supabase.from("event_proposals")
-      .select("id,title,venue,start_date,end_date,status,review_note,created_at,created_by,estimated_budget,event:events(status)")
+      .select("id,title,venue,start_date,end_date,status,review_note,created_at,estimated_budget,event:events(status),author:profiles!event_proposals_created_by_fkey(full_name)")
       .neq("status", "DRAFT")
       .order("id")
       .limit(batchSize);
@@ -27,14 +27,7 @@ export default async function DeanProposalsPage({ searchParams }: PageProps<"/de
     lastId = data[data.length - 1].id;
   }
 
-  const authorIds = [...new Set(rows.map((row) => row.created_by))];
-  const names = new Map<string, string>();
-  for (let index = 0; index < authorIds.length; index += batchSize) {
-    const { data, error } = await supabase.from("profiles").select("id,full_name").in("id", authorIds.slice(index, index + batchSize));
-    if (error) throw new Error("Unable to load the faculty names for these requests.");
-    for (const profile of data) names.set(profile.id, profile.full_name);
-  }
-  const requests = rows.map((row) => ({ ...row, submittedBy: names.get(row.created_by) ?? "Faculty member" }));
+  const requests = rows.map(({ author, ...row }) => ({ ...row, submittedBy: author?.full_name ?? "Faculty member" }));
 
-  return <EventRequestsList requests={requests} searchParams={filters} workspace="dean" />;
+  return <FilteredRequests requests={requests} workspace="dean" />;
 }

@@ -22,8 +22,7 @@ export type CommitteeSearchState = { matches: z.infer<typeof candidate>[]; messa
 function refreshCommittees() {
   revalidatePath("/faculty/committees");
   revalidatePath("/faculty/reports");
-  revalidatePath("/faculty/committees/[eventId]", "page");
-  revalidatePath("/faculty/committees/[eventId]/[committeeId]", "page");
+  revalidatePath("/faculty/committees/[eventId]", "layout");
   revalidatePath("/faculty/co-faculty");
   revalidatePath("/faculty/co-faculty/committees");
   revalidatePath("/faculty/co-faculty/committees/[committeeId]", "page");
@@ -102,7 +101,14 @@ export async function assignCommitteeCoordinator(committeeId: string, _previous:
   if (error?.code === "23514") return { success: false, message: "This committee already has two coordinators." };
   if (error || !data) return { success: false, message: "The coordinator could not be assigned. Refresh and try again." };
   refreshCommittees();
-  return { success: true, message: "Coordinator assigned." };
+  const { data: status } = await supabase.rpc("committee_assignment_email_status", {
+    p_committee_id: fields.data.committeeId, p_faculty_id: fields.data.facultyId,
+  });
+  const message = status === "queued" ? "Invitation email queued."
+    : status === "setup" ? "Email is on hold until After Five email setup is complete."
+    : status === "unconfirmed" ? "Email is on hold until the coordinator verifies their address."
+    : "";
+  return { success: true, message: `Coordinator assigned. ${message}`.trim() };
 }
 
 export async function removeCommitteeCoordinator(committeeId: string, facultyId: string): Promise<AssignmentActionState> {

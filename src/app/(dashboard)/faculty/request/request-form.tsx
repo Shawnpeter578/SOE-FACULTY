@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import ExpandableTextarea from "@/components/expandable-textarea";
 import { AlertCircle, ArrowLeft, Calendar, Check, FileText, MapPin, Upload, Users, Wallet, X } from "lucide-react";
 import { eventRequestSchema, formatEventDuration } from "@/lib/validation/event-proposal";
 import { validateAttachments } from "@/lib/validation/proposal-attachments";
@@ -228,10 +229,11 @@ export default function RequestForm({ profile }: { profile: { id: string; fullNa
     </Field>;
   }
   function textarea(name: "description" | "objectives" | "special_requirements", label: string, placeholder?: string) {
-    return <Field name={name} label={label} error={errors[name]}>
-      <textarea id={name} name={name} value={values[name]} onChange={change} rows={3} placeholder={placeholder}
-        aria-invalid={!!errors[name]} aria-describedby={errors[name] ? `${name}-error` : undefined} className={`${inputClass} resize-y`} />
-    </Field>;
+    return <div key={name} className="space-y-2">
+      <ExpandableTextarea id={name} name={name} label={label} value={values[name]} onChange={change} rows={3} placeholder={placeholder}
+        aria-invalid={!!errors[name]} aria-describedby={errors[name] ? `${name}-error` : undefined} className={inputClass} />
+      {errors[name] && <p id={`${name}-error`} className="text-xs font-semibold text-danger">{errors[name]}</p>}
+    </div>;
   }
   function select(name: "event_type" | "venue" | "department" | "target_audience", label: string, options: string[], placeholder?: string) {
     return <Field name={name} label={label} error={errors[name]}>

@@ -15,7 +15,7 @@ const plusJakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "DayzMark",
+  title: "After Five",
   description: "Every campus moment, organized.",
 };
 

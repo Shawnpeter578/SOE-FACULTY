@@ -1,7 +1,7 @@
 "use client";
 
+import { AfterFive } from "@/components/after-five";
 import { useActionState } from "react";
-import { LockKeyhole } from "lucide-react";
 import { login } from "@/app/(auth)/login/actions";
 import { updateTicket } from "@/app/(dashboard)/support-actions";
 
@@ -12,7 +12,7 @@ export function AdminLogin() {
   const [state, submit, pending] = useActionState(login, { error: null });
   return <main className="grid min-h-dvh place-items-center bg-brand-canvas p-5 text-brand-primary">
     <form action={submit} className="w-full max-w-sm space-y-5 rounded-2xl border border-brand-border bg-white p-7 shadow-sm">
-      <div className="flex items-center gap-2 text-sm font-bold"><LockKeyhole size={17} /> DayzMark</div>
+      <div className="flex items-center gap-2 text-sm font-bold"><AfterFive /></div>
       <h1 className="text-2xl font-bold tracking-tight">Admin sign in</h1>
       <input type="hidden" name="role" value="Admin" />
       <label className="block text-sm font-semibold">Email
