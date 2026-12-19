@@ -1,8 +1,8 @@
 export const IMAGE_LIMIT = 3 * 1024 * 1024;
 export const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp";
 
-export async function imageContentType(file: File) {
-  if (!file.size || file.size > IMAGE_LIMIT) return null;
+export async function imageContentType(file: File, limit = IMAGE_LIMIT) {
+  if (!file.size || file.size > limit) return null;
 
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";

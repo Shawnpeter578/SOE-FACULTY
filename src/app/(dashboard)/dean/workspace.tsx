@@ -51,8 +51,8 @@ export default function DeanWorkspace({ deanId, name, activity, children }: { de
         </nav>
         <div className="mt-auto space-y-2 p-3">
           <ReportProblem className="w-full rounded-xl border border-brand-border bg-brand-canvas p-4 text-left text-sm font-semibold text-brand-primary hover:bg-brand-selected">
-            Report a problem
-            <span className="mt-1 block text-xs font-normal text-text-secondary">Send an issue or complaint to After Five.</span>
+            Help center
+            <span className="mt-1 block text-xs font-normal text-text-secondary">Report a problem or read support replies.</span>
           </ReportProblem>
           <Link href="/dean/profile" aria-current={onProfile ? "page" : undefined} className={sidebarClass(onProfile)}><UserRound size={19} aria-hidden="true" />Profile<NavigationProgress /></Link>
           <Link href="/dean/profile" className="flex items-center gap-3 rounded-xl border-t border-brand-border p-3 hover:bg-brand-border">

@@ -31,6 +31,42 @@ const { validateCommitteeAttachment, COMMITTEE_FILE_LIMIT } = loadSource("src/li
 const facultyId = "00000000-0000-4000-8000-000000000010";
 const proposalId = "00000000-0000-4000-8000-000000000020";
 
+test("support replies use the signed-in identity and reject invalid or unconfirmed replies", async () => {
+  const calls = [];
+  const refreshed = [];
+  let allowed = true;
+  const { sendSupportReply } = loadSource("src/app/(dashboard)/support-actions.ts", {
+    "next/cache": { revalidatePath: path => refreshed.push(path) },
+    "@/lib/support-screenshots": {},
+    "@/lib/auth/guard": { requireRole: async roles => assert.deepEqual(roles, ["ADMIN", "FACULTY", "DEAN"]) },
+    "@/lib/supabase/server": { createClient: async () => ({
+      rpc: async (name, args) => {
+        calls.push({ name, args });
+        return allowed ? { data: args.p_id } : { data: null, error: { code: "42501" } };
+      },
+    }) },
+  });
+  const form = new FormData();
+  const ticket = crypto.randomUUID();
+  const id = crypto.randomUUID();
+  form.set("ticket", ticket);
+  form.set("id", id);
+  form.set("from_admin", "true");
+  for (const body of ["   ", "a".repeat(4001)]) {
+    form.set("body", body);
+    assert.ok(await sendSupportReply(form));
+  }
+  assert.equal(calls.length, 0);
+  form.set("body", "  Thanks for reporting this.  ");
+  assert.equal(await sendSupportReply(form), "");
+  assert.deepEqual(calls, [{ name: "reply_to_support_ticket", args: {
+    p_ticket: ticket, p_id: id, p_body: "Thanks for reporting this.",
+  } }]);
+  allowed = false;
+  assert.ok(await sendSupportReply(form));
+  assert.deepEqual(refreshed, ["/admin"]);
+});
+
 test("My Events features the nearest confirmed future date independently of list sorting", () => {
   const { schedule } = loadSource("src/app/(dashboard)/faculty/events/schedule.ts");
   const event = (id, date, status) => ({
@@ -333,6 +369,63 @@ function approvalForm(action, fields = {}) {
   for (const [name, value] of Object.entries(fields)) data.set(name, value);
   return data;
 }
+
+test("signature photos convert to reusable marks for faculty and Dean approvals and PDF letters", async () => {
+  const { inkContrast, traceSignature, readSignaturePhoto } = loadSource("src/lib/signature-photo.ts");
+  const { parseDrawnSignature, signatureStrokes } = loadSource("src/lib/profile-signature.ts");
+  await assert.rejects(readSignaturePhoto(new File(["not an image"], "fake.png")), /JPG/);
+  await assert.rejects(readSignaturePhoto({ size: 11 * 1024 * 1024 }), /10 MB/);
+  const width = 800, height = 320;
+  const data = new Uint8ClampedArray(width * height * 4);
+  // Simulate a blank sheet with a lighting gradient, then two pen strokes.
+  for (let i = 0; i < width * height; i++) data.fill(160 + (i % width) / 10, i * 4, i * 4 + 4);
+  assert.equal(traceSignature(inkContrast({ width, height, data }), 55, 0), null);
+  for (let x = 90; x < 710; x++) {
+    for (const y of [Math.round(150 + 60 * Math.sin(x / 28)), 240]) {
+      for (let j = y; j < y + 6; j++) {
+        const i = (j * width + x) * 4;
+        data.set([12, 25, 80, 255], i);
+      }
+    }
+  }
+  const photo = inkContrast({ width, height, data });
+  const marks = [0, 1, 2, 3].map(rotation => {
+    const strokes = traceSignature(photo, 55, rotation);
+    assert.ok(strokes?.length);
+    const value = strokes.map(line => line.map(point => point.join(",")).join(" ")).join("|");
+    const mark = parseDrawnSignature({ kind: "drawn", value });
+    assert.ok(mark);
+    assert.deepEqual(signatureStrokes(mark.value), strokes);
+    return mark;
+  });
+  assert.notEqual(marks[0].value, marks[1].value);
+  for (const role of ["FACULTY", "DEAN"]) {
+    const id = crypto.randomUUID();
+    let saved;
+    const { saveProfilePreferences } = loadSource("src/app/(dashboard)/profile-preferences-actions.ts", {
+      "next/cache": { revalidatePath() {} },
+      "@/lib/auth/guard": { requireRole: async roles => { assert.ok(roles.includes(role)); return { id, role }; } },
+      "@/lib/supabase/server": { createClient: async () => ({
+        from: () => ({ upsert: async row => { saved = row; return { error: null }; } }),
+      }) },
+    });
+    const initial = { success: false, message: "" };
+    const save = (kind, signature) => saveProfilePreferences(initial, approvalForm("save_signature", { kind, signature }));
+    assert.equal((await save("typed", "Someone")).success, false);
+    assert.equal((await save("drawn", marks[0].value)).success, true);
+    assert.deepEqual(saved, { profile_id: id, signature: marks[0] });
+  }
+  const { renderRequestLetterPdf } = loadSource("src/lib/request-letter-pdf.ts", {
+    "server-only": {}, pdfkit: { default: createRequire(import.meta.url)("pdfkit") },
+    qrcode: { default: createRequire(import.meta.url)("qrcode") },
+  });
+  const pdf = await renderRequestLetterPdf({
+    title: "Photo signature test", description: "Testing", date: "19 Dec 2026", times: "10 AM",
+    venue: "Hall", faculty: "Faculty", dean: "Dean", letterId: "TEST", budget: null,
+    facultySignature: marks[0], deanApprovalSignature: marks[2],
+  }, "https://example.org/test");
+  assert.equal(pdf.subarray(0, 4).toString(), "%PDF");
+});
 
 test("request letter signing requires consent and the revision of a saved drawing", async () => {
   const calls = [];

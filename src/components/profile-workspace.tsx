@@ -139,7 +139,7 @@ export default function ProfileWorkspace({
               </div>
             </dl>
           </section>
-          <ReportProblem className="rounded-xl border border-brand-border bg-white p-4 text-sm font-semibold text-brand-primary hover:bg-brand-selected lg:hidden">Report a problem or complaint</ReportProblem>
+          <ReportProblem className="rounded-xl border border-brand-border bg-white p-4 text-sm font-semibold text-brand-primary hover:bg-brand-selected lg:hidden">Help center · Reports and replies</ReportProblem>
           {recent}
         </aside>
       </div>

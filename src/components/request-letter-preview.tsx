@@ -227,7 +227,7 @@ function SignatureConsent({ saved, pending, required }: { saved?: SavedSignature
     <p className="rounded-lg bg-brand-canvas p-2.5 text-sm text-text-secondary">
       To sign this letter, open the E-signature tab in{" "}
       <Link href="/faculty/profile" className="font-semibold text-brand-primary underline">your profile</Link>{" "}
-      and save a drawing.
+      and save a drawn signature or a signature photo.
     </p>
   );
 

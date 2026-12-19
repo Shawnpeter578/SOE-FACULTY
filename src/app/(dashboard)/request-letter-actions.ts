@@ -41,7 +41,7 @@ export async function updateRequestLetter(proposalId: string, _previous: LetterA
     const revision = z.uuid().safeParse(form.get("signatureRevision"));
     const { signature } = revision.success ? await getProfilePreferences(supabase, profile.id) : { signature: null };
     if (!signature) {
-      return { success: false, message: "Draw and save your e-signature in your profile before signing." };
+      return { success: false, message: "Draw or upload your signature in your profile and save it before signing." };
     }
     if (signature.revision !== revision.data) {
       return { success: false, message: "Your saved signature changed. Refresh the letter to review it before signing." };

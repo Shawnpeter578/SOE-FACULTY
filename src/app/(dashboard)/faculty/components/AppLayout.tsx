@@ -109,7 +109,7 @@ export default function AppLayout({ children, facultyName, facultyId }: { childr
           
           <div className="bg-[#F8FAFC] p-4 rounded-xl border border-slate-100">
             <p className="font-semibold text-sm text-[#1A2234]">A little help?</p>
-            <p className="text-xs text-slate-500 mt-1 mb-3">Report an app issue or submit a complaint.</p>
+            <p className="text-xs text-slate-500 mt-1 mb-3">Report a problem or read support replies.</p>
             <ReportProblem className="text-sm font-semibold text-[#1A2234] hover:underline flex items-center">
               Visit help center <ChevronRight className="w-4 h-4 ml-1" />
             </ReportProblem>

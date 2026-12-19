@@ -134,7 +134,7 @@ export default function MyEvents({ requests }: { requests: FacultyRequest[] }) {
   const descending = params.get("sort") === "desc";
   const { tabs, next } = schedule(requests, today, query, descending);
   const selected = params.get("status") ?? params.get("date");
-  const defaultTab = query.trim() ? "all" : "upcoming";
+  const defaultTab: Tab = "all";
   const active: Tab = selected && Object.hasOwn(labels, selected) ? selected as Tab : defaultTab;
   const keys: Tab[] = ["all", "upcoming", "approved", "progress", "past", "closed"];
   if (tabs.drafts.length) keys.push("drafts");
@@ -156,7 +156,7 @@ export default function MyEvents({ requests }: { requests: FacultyRequest[] }) {
     const text = changes.q ?? query;
     const tab = changes.status ?? (changes.q === undefined ? active : null);
     if (text) next.set("q", text);
-    if (tab && tab !== (text.trim() ? "all" : "upcoming")) next.set("status", tab);
+    if (tab && tab !== defaultTab) next.set("status", tab);
     if (changes.desc ?? descending) next.set("sort", "desc");
     if (changes.page && changes.page > 1) next.set("page", String(changes.page));
     const url = next.size ? `/faculty/events?${next}` : "/faculty/events";

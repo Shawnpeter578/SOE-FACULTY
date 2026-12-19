@@ -27,7 +27,7 @@ export async function saveProfilePreferences(_previous: PreferencesState, formDa
     message = "Workplace details saved.";
   } else if (action === "save_signature") {
     const signature = parseDrawnSignature({ kind: formData.get("kind"), value: formData.get("signature") });
-    if (!signature) return { success: false, message: "Draw your signature before saving." };
+    if (!signature) return { success: false, message: "Draw your signature or choose a clear signature photo before saving." };
     changes = { signature };
     message = "E-signature saved.";
   } else if (action === "remove_signature") {

@@ -52,6 +52,20 @@ export async function submitReport(form: FormData) {
 
 const ticketStatus = z.enum(["Open", "In progress", "Resolved"]);
 
+export async function sendSupportReply(form: FormData) {
+  await requireRole(["ADMIN", "FACULTY", "DEAN"]);
+  const parsed = z.object({
+    ticket: z.uuid(), id: z.uuid(), body: z.string().trim().min(1).max(4000),
+  }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return "Write a reply of up to 4,000 characters.";
+  const { ticket, id, body } = parsed.data;
+  const db = await createClient();
+  const { data, error } = await db.rpc("reply_to_support_ticket", { p_ticket: ticket, p_id: id, p_body: body });
+  if (error || data !== id) return "Couldn’t send your reply. Check the conversation and try again.";
+  revalidatePath("/admin");
+  return "";
+}
+
 export async function updateTicket(_previous: string, form: FormData) {
   await requireRole(["ADMIN"]);
   const parsed = z.object({ id: z.uuid(), status: ticketStatus, previous: ticketStatus }).safeParse(Object.fromEntries(form));
