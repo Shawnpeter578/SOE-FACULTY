@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent } from "react";
-import { Camera, PenLine, RotateCcw, RotateCw, Upload } from "lucide-react";
+import { useActionState, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type PointerEvent } from "react";
+import { Camera, LockKeyhole, PenLine, RotateCcw, RotateCw, Upload } from "lucide-react";
 import { inkContrast, readSignaturePhoto, traceSignature } from "@/lib/signature-photo";
 import { IMAGE_ACCEPT } from "@/lib/validation/image";
 import { saveProfilePreferences, type PreferencesState } from "@/app/(dashboard)/profile-preferences-actions";
+import { createClient } from "@/lib/supabase/client";
 import { workplaceFields, type WorkplaceDetails } from "@/lib/profile-preferences";
 import { SIGNATURE_GRID_MAX, signatureStrokes, type SavedSignature, type SignaturePoint, type SignatureStroke } from "@/lib/profile-signature";
 import { ProfileFormFooter, ProfileFormMessage, profileInputClass, profilePrimaryButtonClass, profileSecondaryButtonClass } from "./profile-form-controls";
@@ -14,6 +15,65 @@ const initial: PreferencesState = { success: false, message: "" };
 const emptyStrokes: SignatureStroke[] = [];
 const sectionHeading = "text-lg font-bold tracking-tight text-brand-primary";
 const fieldLabel = "block min-w-0 text-sm font-semibold text-text-primary";
+
+export function PasswordSettings() {
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [state, setState] = useState<PreferencesState>(initial);
+  const [pending, setPending] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setState(initial);
+    if (newPassword.length < 8) {
+      setState({ success: false, message: "Your new password must be at least 8 characters." });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setState({ success: false, message: "The passwords do not match." });
+      return;
+    }
+
+    setPending(true);
+    const { error } = await createClient().auth.updateUser({ password: newPassword });
+    setPending(false);
+    if (error) {
+      setState({ success: false, message: "Could not update your password. Please try again." });
+      return;
+    }
+    setNewPassword("");
+    setConfirmPassword("");
+    setState({ success: true, message: "Password updated successfully." });
+  }
+
+  return (
+    <section aria-labelledby="password-title" className="border-t border-brand-border pt-5">
+      <div className="flex items-start gap-3">
+        <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-selected text-brand-primary">
+          <LockKeyhole size={18} aria-hidden="true" />
+        </div>
+        <div className="min-w-0">
+          <h3 id="password-title" className={sectionHeading}>Password</h3>
+          <p className="mt-1 text-sm text-text-secondary">Choose a new password for your DayzMark account. You must be signed in to make this change.</p>
+        </div>
+      </div>
+      <form onSubmit={submit} className="mt-4 max-w-xl space-y-4" aria-busy={pending}>
+        <label className={fieldLabel}>
+          <span className="mb-1.5 block">New password</span>
+          <input type="password" name="new-password" autoComplete="new-password" minLength={8} required value={newPassword} onChange={(event) => setNewPassword(event.currentTarget.value)} className={profileInputClass} disabled={pending} />
+        </label>
+        <label className={fieldLabel}>
+          <span className="mb-1.5 block">Confirm new password</span>
+          <input type="password" name="confirm-password" autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.currentTarget.value)} className={profileInputClass} disabled={pending} />
+        </label>
+        <div className="flex flex-wrap items-center gap-3 border-t border-brand-border pt-4">
+          <button type="submit" disabled={pending || !newPassword || !confirmPassword} className={profilePrimaryButtonClass}>{pending ? "Updating…" : "Update password"}</button>
+          <ProfileFormMessage state={state} />
+        </div>
+      </form>
+    </section>
+  );
+}
 
 function PreferencesUnavailable({ missingMigration }: { missingMigration: boolean }) {
   return (

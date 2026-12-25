@@ -89,8 +89,8 @@ export default function LoginPage({ demoLoginEnabled }: { demoLoginEnabled: bool
           </div>
 
           {/* Desktop Footer */}
-          <div className="hidden md:block mt-auto">
-            <p className="text-sm text-blue-200/60 font-light">
+          <div className="hidden md:block mt-auto pt-10">
+            <p className="text-sm leading-6 text-blue-200/60 font-light">
               Thoughtfully organized. Effortlessly managed.
             </p>
           </div>

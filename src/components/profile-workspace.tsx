@@ -5,6 +5,7 @@ import { ArrowUpRight, Building2, IdCard, Mail, PenLine, UserRound } from "lucid
 import { ProfileAvatar } from "./profile-avatar";
 import ProfilePhotoSettings from "./profile-photo-settings";
 import ReportProblem from "./report-problem";
+import { PasswordSettings } from "./profile-preferences";
 
 const sections = [
   { id: "personal", label: "Personal details", icon: UserRound },
@@ -31,7 +32,7 @@ export default function ProfileWorkspace({
   const [active, setActive] = useState<Section>("personal");
   const id = useId();
   const tabs = useRef<Partial<Record<Section, HTMLButtonElement | null>>>({});
-  const panels = { personal: <div className="space-y-5"><ProfilePhotoSettings />{personal}</div>, workplace, signature };
+  const panels = { personal: <div className="space-y-5"><ProfilePhotoSettings />{personal}<PasswordSettings /></div>, workplace, signature };
 
   function activate(section: Section) {
     setActive(section);

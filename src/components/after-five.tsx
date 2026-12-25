@@ -9,7 +9,7 @@ export function AfterFiveMark({ className }: { className: string }) {
 export function AfterFive({ dark = false }: { dark?: boolean }) {
   return (
     <span className={dark
-      ? "inline-flex flex-col items-center gap-3 text-3xl font-semibold tracking-tight text-white"
+      ? "inline-flex flex-col items-start gap-3 text-3xl font-semibold tracking-tight text-white"
       : "inline-flex shrink-0 items-center gap-2.5 text-xl font-semibold tracking-tight text-[#153055]"}>
       <AfterFiveMark className={dark ? "w-12" : "w-6"} />
       After Five
