@@ -8,10 +8,7 @@ import { ArrowRight, Search } from "lucide-react";
 import type { ReactNode } from "react";
 import LogoutButton from "./logout-button";
 import { ProfileAvatar } from "./profile-avatar";
-
-export function workspaceInitials(name: string, fallback: string) {
-  return name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase() || fallback;
-}
+export { workspaceInitials } from "@/lib/profile-initials";
 
 type WorkspaceTopBarProps = {
   role: "Dean" | "Faculty" | "Co-Faculty";

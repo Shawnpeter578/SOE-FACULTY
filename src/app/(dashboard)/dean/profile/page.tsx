@@ -1,7 +1,7 @@
 import { SignatureSettings, WorkplaceSettings } from "@/components/profile-preferences";
 import ProfileWorkspace from "@/components/profile-workspace";
-import { workspaceInitials } from "@/components/workspace-top-bar";
 import { getProfilePreferences } from "@/lib/profile-preferences-server";
+import { workspaceInitials } from "@/lib/profile-initials";
 import { createClient } from "@/lib/supabase/server";
 import { universityName } from "@/lib/university";
 import ProfileForm from "../../faculty/profile/profile-form";
