@@ -54,7 +54,7 @@ export default function LoginPage() {
         <div className="relative z-10 flex flex-col h-full">
 
           {/* Logo */}
-          <div className="flex items-center gap-3">
+          <div className="w-fit">
             <AfterFive dark />
           </div>
 
@@ -69,12 +69,12 @@ export default function LoginPage() {
           </div>
 
           {/* Desktop Value Proposition */}
-          <div className="hidden md:block mt-32 max-w-lg animate-in fade-in slide-in-from-left-8 duration-700">
-            <h1 className="text-5xl lg:text-6xl font-bold leading-[1.15] tracking-tight text-white">
+          <div className="hidden md:block mt-24 max-w-xl animate-in fade-in slide-in-from-left-8 duration-700">
+            <h1 className="text-5xl lg:text-6xl font-bold leading-[1.08] tracking-tight text-white">
               Every event, from idea to approval, in one place.
             </h1>
 
-            <p className="mt-6 text-lg text-blue-100/90 leading-relaxed font-light">
+            <p className="mt-7 max-w-lg text-lg leading-relaxed text-blue-100/90 font-light">
               Bring your campus together. Plan, collaborate and keep every
               detail moving forward.
             </p>

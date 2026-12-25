@@ -144,6 +144,9 @@ export default function ProfileWorkspace({
           {recent}
         </aside>
       </div>
+      <p className="mt-6 text-center text-xs font-medium tracking-wide text-text-secondary">
+        An exclusive release from ShockedShawn &amp; Associates
+      </p>
     </div>
   );
 }

@@ -128,3 +128,7 @@ Set these environment variables on the cron job:
 The worker skips assignments when Brevo is configured. Otherwise it also sends assignment emails via Resend. It checks for upload reminders 72 hours after the event ends in IST if the coordinator has never shared an attachment in the committee. When an older request has no end time, the job uses the end of the event’s final day.
 
 To check eligibility without sending email or marking anything as sent, run `node scripts/send-committee-reminders.mjs --dry-run` with the two Supabase variables configured.
+
+## Developer documentation
+
+The maintained documentation set is in [`docs/`](./docs/README.md). Start with [`docs/SETUP.md`](./docs/SETUP.md), [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md), and [`docs/FILE-REFERENCE.md`](./docs/FILE-REFERENCE.md).
